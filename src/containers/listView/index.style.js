@@ -112,9 +112,14 @@ const Wrapper = styled.div`
   .case-report-card-viewed .ant-statistic-content {
     color: #595959;
   }
+  .case-report-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
   .case-report-status {
-    margin-top: auto;
-    padding-top: 12px;
+    display: inline-flex;
+    flex: none;
   }
   .filters-collapse {
     margin-left: -12px;

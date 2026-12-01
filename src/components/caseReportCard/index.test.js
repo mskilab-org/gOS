@@ -6,7 +6,7 @@ import path from "path";
 
 jest.mock("../../helpers/field", () => class Field {});
 jest.mock("react-i18next", () => ({ withTranslation: () => Component => Component }));
-jest.mock("antd", () => ({ Card: "Card", Checkbox: "Checkbox", message: { warning: jest.fn() } }));
+jest.mock("antd", () => ({ Card: "Card", Checkbox: "Checkbox", Tooltip: "Tooltip", message: { warning: jest.fn() } }));
 jest.mock("../../helpers/userAuth", () => ({
   getCurrentUserId: jest.fn(() => "alice"),
   userAuthRepository: { emitter: { on: jest.fn(), off: jest.fn() } },
@@ -35,7 +35,8 @@ const createCard = (overrides = {}) => {
   };
   return card;
 };
-const control = card => card.render().props.children[1];
+const tooltip = card => card.render().props.title.props.children[0];
+const control = card => tooltip(card).props.children;
 const checkbox = card => control(card).props.children;
 const toggle = (card, checked) => {
   const event = { target: { checked }, stopPropagation: jest.fn() };
@@ -58,15 +59,18 @@ beforeEach(() => {
 });
 afterEach(() => { delete global.window; });
 
-it("offers an unchecked Signed out control without marking a merely rendered card viewed", () => {
+it("puts an unlabeled checkbox before the case title, with an accessible name and custom tooltip", () => {
   const card = createCard();
   card.componentDidMount();
-  expect(checkbox(card).props.children).toBe("Signed out");
+  expect(tooltip(card).type).toBe("Tooltip");
+  expect(tooltip(card).props.title).toBe("Sign out");
+  expect(checkbox(card).props["aria-label"]).toBe("Sign out");
+  expect(checkbox(card).props.children).toBeUndefined();
   expect(checkbox(card).props.checked).toBe(false);
   expect(card.render().props.className).toBe("case-report-card");
   expect(window.localStorage.setItem).not.toHaveBeenCalled();
-  expect(card.render().props.title).toBe("Case title");
-  expect(card.render().props.children[0]).toEqual(card.props.children);
+  expect(card.render().props.title.props.children[1]).toBe("Case title");
+  expect(card.render().props.children).toEqual(card.props.children);
 });
 
 it("toggles on and off independently of viewed status and persists across remount/reload", () => {

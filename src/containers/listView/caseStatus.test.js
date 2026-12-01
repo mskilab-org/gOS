@@ -22,7 +22,7 @@ jest.mock("antd", () => {
     Empty: "Empty", Pagination: "Pagination", Cascader: "Cascader", Flex: "Flex",
     Divider: "Divider", DatePicker: { RangePicker: "RangePicker" }, InputNumber: "InputNumber",
     Slider: "Slider", Collapse: "Collapse", Tag: "Tag", Tabs: "Tabs", Checkbox: "Checkbox",
-    message: { warning: jest.fn() },
+    Tooltip: "Tooltip", message: { warning: jest.fn() },
   };
 });
 jest.mock("@ant-design/icons", () => ({ LoadingOutlined: "LoadingOutlined" }));

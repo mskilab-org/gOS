@@ -1,5 +1,5 @@
 import React, { Component } from "react";
-import { Card, Checkbox, message } from "antd";
+import { Card, Checkbox, Tooltip, message } from "antd";
 import { withTranslation } from "react-i18next";
 import { getCurrentUserId, userAuthRepository } from "../../helpers/userAuth";
 import {
@@ -64,28 +64,30 @@ export class CaseReportCard extends Component {
   };
 
   render() {
-    const { record, t, i18n, tReady, children, className = "", ...cardProps } = this.props;
+    const { record, t, i18n, tReady, title, children, className = "", ...cardProps } = this.props;
     const { storageKey, status } = this.state;
+    const signedOutLabel = t("containers.list-view.case-status.signed-out");
     return (
       <Card
         {...cardProps}
         className={[className, status.viewed && "case-report-card-viewed"].filter(Boolean).join(" ")}
+        title={
+          <div className="case-report-heading">
+            <Tooltip title={signedOutLabel} mouseEnterDelay={0.05} trigger={["hover", "focus"]}>
+              <span className="case-report-status" onClick={this.stopPropagation} onKeyDown={this.stopPropagation}>
+                <Checkbox
+                  aria-label={signedOutLabel}
+                  checked={status.signedOut}
+                  disabled={!storageKey}
+                  onChange={this.handleSignedOutChange}
+                />
+              </span>
+            </Tooltip>
+            {title}
+          </div>
+        }
       >
         {children}
-        <div
-          className="case-report-status"
-          onClick={this.stopPropagation}
-          onKeyDown={this.stopPropagation}
-        >
-          <Checkbox
-            checked={status.signedOut}
-            disabled={!storageKey}
-            onChange={this.handleSignedOutChange}
-            title={t("containers.list-view.case-status.description")}
-          >
-            {t("containers.list-view.case-status.signed-out")}
-          </Checkbox>
-        </div>
       </Card>
     );
   }

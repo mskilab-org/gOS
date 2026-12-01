@@ -271,8 +271,7 @@
     "list-view": {
       "no_data": "No data available",
       "case-status": {
-        "signed-out": "Signed out",
-        "description": "Saved only in this browser for the current user.",
+        "signed-out": "Sign out",
         "save-failed": "Case status could not be saved in this browser."
       },
       "tabs": {
