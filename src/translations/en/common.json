@@ -640,6 +640,10 @@
       "select-columns": "Select Columns",
       "reset-filters": "Reset All Filters",
       "reset-columns": "Reset Columns",
+      "undo-columns": "Undo Columns",
+      "redo-columns": "Redo Columns",
+      "undo-columns-description": "Undo the last column visibility, order, width, pin, filter, sort or reset change",
+      "redo-columns-description": "Redo the last undone column change",
       "exclude-na-values": "Exclude NA values",
       "add-to-report": "Add To Report",
       "export": {

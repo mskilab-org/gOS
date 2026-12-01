@@ -42,14 +42,23 @@ export function readColumnLayout(storage = getStorage()) {
   }
 }
 
-export function saveColumnLayout(patch, storage = getStorage()) {
+export function saveColumnLayout(patch, storage = getStorage(), { replaceColumnOrder = false } = {}) {
   if (!storage) return false;
   const previous = readColumnLayout(storage);
   const normalized = normalizeColumnLayout(patch);
+  const columnWidths = { ...previous.columnWidths, ...normalized.columnWidths };
+  // An explicit null restores a column's configured width; omit other keys to
+  // retain preferences for columns belonging to other datasets.
+  Object.entries(isObject(patch?.columnWidths) ? patch.columnWidths : {})
+    .forEach(([key, width]) => {
+      if (isColumnKey(key) && width === null) delete columnWidths[key];
+    });
   const layout = {
-    columnWidths: { ...previous.columnWidths, ...normalized.columnWidths },
+    columnWidths,
     columnOrderKeys: Array.isArray(patch?.columnOrderKeys)
-      ? mergeColumnOrder(previous.columnOrderKeys, normalized.columnOrderKeys)
+      // History restores the complete saved order, including removal of keys
+      // introduced by the undone action. Ordinary drops still merge slots.
+      ? (replaceColumnOrder ? normalized.columnOrderKeys : mergeColumnOrder(previous.columnOrderKeys, normalized.columnOrderKeys))
       : previous.columnOrderKeys,
     pinnedColumnKeys: Array.isArray(patch?.pinnedColumnKeys)
       ? normalized.pinnedColumnKeys

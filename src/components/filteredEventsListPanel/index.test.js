@@ -84,6 +84,7 @@ import { getCurrentUserId, userAuthRepository } from "../../helpers/userAuth";
 import { COLUMN_LAYOUT_STORAGE_KEY, readColumnLayout, saveColumnLayout } from "../../helpers/filteredEventsColumnLayout";
 import { getVariantReviewStorageKey, readVariantReviewStatus, saveVariantReviewStatus } from "../../helpers/variantReviewStatus";
 import { getEventNavigationKey } from "./eventNavigation";
+import { snapshotColumnLayout } from "./columnLayoutHistory";
 
 function findElementByType(node, type, predicate = () => true) {
   if (!React.isValidElement(node)) return null;
@@ -127,17 +128,24 @@ describe("FilteredEventsListPanel saved browser layout", () => {
     global.window = previousWindow;
   });
 
-  function makePanel(id = "case-1", dataset = {}) {
+  function makePanel(id = "case-1", dataset = {}, columnFilters = {}) {
     const panel = new FilteredEventsListPanel({
-      id, dataset, inViewport: true,
+      id, dataset, columnFilters, inViewport: true,
       data: { filteredEventsColumns: ["gene", "tier"].map((key) => ({ id: key })) },
       additionalColumns: [{ key: "caller" }],
-      resetColumnFilters: jest.fn(),
+      resetColumnFilters: jest.fn(), setColumnFilters: jest.fn(),
     });
     panel.setState = (update, callback) => {
       panel.state = { ...panel.state, ...(typeof update === "function" ? update(panel.state) : update) };
       callback?.();
     };
+    const receiveFilters = (filters) => {
+      const previousProps = panel.props;
+      panel.props = { ...panel.props, columnFilters: filters };
+      panel.componentDidUpdate(previousProps);
+    };
+    panel.props.setColumnFilters.mockImplementation(receiveFilters);
+    panel.props.resetColumnFilters.mockImplementation(() => receiveFilters({}));
     panel.componentDidMount();
     panels.push(panel);
     return panel;
@@ -281,6 +289,222 @@ describe("FilteredEventsListPanel saved browser layout", () => {
     expect(listeners.size).toBe(0);
   });
 
+  it("undoes and redoes mixed layout actions, including reset as one step", () => {
+    saveColumnLayout({
+      columnWidths: { extra: 450 }, columnOrderKeys: ["gene", "extra"], pinnedColumnKeys: ["extra"],
+    });
+    const panel = makePanel();
+    const layouts = [snapshotColumnLayout(panel.state)];
+    const saved = [readColumnLayout()];
+    const actions = [
+      () => panel.handleColumnSelectionChange(["gene", "caller"]),
+      () => panel.handleColumnSelectionChange(["gene", "tier", "caller"]),
+      () => reorder(panel),
+      () => panel.handleColumnResizeStop("gene")(null, { size: { width: 350 } }),
+      () => panel.handleColumnPinToggle("gene"),
+      () => panel.handleColumnPinToggle("gene"),
+      () => panel.handleColumnSelectionChange(["tier"]),
+      () => panel.handleResetColumns(),
+      () => panel.handleTableChange({}, { tier: [1], gene: ["TP53"] }, {}, { action: "filter" }),
+      () => panel.handleTableChange({}, { tier: [1], gene: ["TP53"] }, { columnKey: "gene", order: "descend" }, { action: "sort" }),
+      () => panel.handleResetFilters(),
+    ];
+    actions.forEach((action) => {
+      action();
+      layouts.push(snapshotColumnLayout(panel.state));
+      saved.push(readColumnLayout());
+    });
+    expect(panel.state.columnLayoutPast).toHaveLength(actions.length);
+    // History must never roll back unrelated controls, selections or review state.
+    panel.handleTableChange({ pageSize: 10, current: 2 }, {}, {}, { action: "paginate" });
+    panel.state.reviewStatus = { reviewed: true };
+    panel.state.eventType = "snv";
+    for (let index = actions.length - 1; index >= 0; index--) {
+      panel.handleUndoColumns();
+      expect(snapshotColumnLayout(panel.state)).toEqual(layouts[index]);
+      expect(readColumnLayout()).toEqual(saved[index]);
+    }
+    expect(panel.state).toMatchObject({
+      pageSize: 10, eventType: "snv", reviewStatus: { reviewed: true },
+      sortState: { columnKey: null, order: null },
+    });
+    for (let index = 1; index <= actions.length; index++) {
+      panel.handleRedoColumns();
+      expect(snapshotColumnLayout(panel.state)).toEqual(layouts[index]);
+      expect(readColumnLayout()).toEqual(saved[index]);
+    }
+    expect(panel.props.columnFilters).toEqual({});
+    expect(panel.props.setColumnFilters).toHaveBeenCalledTimes(5);
+    expect(panel.state.columnLayoutFuture).toEqual([]);
+  });
+
+  it("records one completed resize and removes its saved override on undo/reload", () => {
+    const panel = makePanel();
+    [220, 250, 300].forEach((width) => panel.handleColumnResize("gene")(null, { size: { width } }));
+    expect(panel.state.columnLayoutPast).toEqual([]);
+    panel.handleColumnResizeStop("gene")(null, { size: { width: 350 } });
+    expect(panel.state.columnLayoutPast).toHaveLength(1);
+    panel.handleUndoColumns();
+    expect(panel.state.columnWidths).toEqual({});
+    expect(readColumnLayout().columnWidths).toEqual({});
+    expect(makePanel("case-2").state.columnWidths).toEqual({});
+    panel.handleRedoColumns();
+    expect(makePanel("case-3").state.columnWidths).toEqual({ gene: 350 });
+    panel.handleColumnResizeStop("caller")(null, { size: { width: 420 } });
+    panel.handleUndoColumns();
+    panel.handleRedoColumns();
+    expect(panel.state.columnWidths.caller).toBe(420);
+    expect(readColumnLayout().columnWidths).toEqual({ gene: 350 });
+  });
+
+  it("does not record initialization, cancelled drags, no-ops or non-column actions", () => {
+    const panel = makePanel();
+    panel.handleUndoColumns();
+    panel.handleRedoColumns();
+    panel.handleResetColumns();
+    panel.handleColumnSelectionChange([...panel.state.selectedColumnKeys]);
+    panel.handleColumnDragStart("gene");
+    panel.handleColumnDragEnd();
+    reorder(panel, "unknown");
+    reorder(panel, "gene", "gene");
+    panel.handleColumnPinToggle("unknown");
+    panel.handleColumnResizeStop("gene")(null, { size: { width: NaN } });
+    panel.handleResetFilters();
+    panel.handleTableChange({ pageSize: 10, current: 3 }, { tier: [1] }, { columnKey: "gene", order: "ascend" }, { action: "paginate" });
+    panel.handleSegmentedChange("snv");
+    panel.props = { ...panel.props, selectedEventUids: [], setSelectedEventUids: jest.fn() };
+    panel.handleCheckboxChange({ uid: "event-1" }, true);
+    expect(panel.state.columnLayoutPast).toEqual([]);
+    expect(storage.setItem).not.toHaveBeenCalled();
+    panel.handleColumnResizeStop("gene")(null, { size: { width: 350 } });
+    panel.handleColumnResizeStop("gene")(null, { size: { width: 350 } });
+    expect(panel.state.columnLayoutPast).toHaveLength(1);
+    panel.handleUndoColumns();
+    panel.handleColumnSelectionChange([...panel.state.selectedColumnKeys]);
+    expect(panel.state.columnLayoutFuture).toHaveLength(1);
+    panel.handleColumnPinToggle("gene");
+    expect(panel.state.columnLayoutFuture).toEqual([]);
+  });
+
+  it("restores Redux filters and sorting, including Reset All Filters, without persisting them", () => {
+    const initialFilters = { tier: [1], gene: ["TP53"], frequency: [0.1, 0.5] };
+    const panel = makePanel("case-1", {}, initialFilters);
+    expect(panel.state.columnLayoutPast).toEqual([]);
+    panel.handleTableChange({}, initialFilters, { columnKey: "gene", order: "ascend" }, { action: "sort" });
+    panel.handleResetFilters();
+    expect(panel.props.columnFilters).toEqual({});
+    expect(panel.state.columnLayoutPast).toHaveLength(2);
+    expect(panel.state.sortState).toEqual({ columnKey: "gene", order: "ascend" });
+    panel.handleUndoColumns();
+    expect(panel.props.columnFilters).toEqual(initialFilters);
+    expect(panel.state.sortState).toEqual({ columnKey: "gene", order: "ascend" });
+    panel.handleUndoColumns();
+    expect(panel.state.sortState).toEqual({ columnKey: null, order: null });
+    expect(panel.props.columnFilters).toEqual(initialFilters);
+    panel.handleRedoColumns();
+    panel.handleRedoColumns();
+    expect(panel.props.columnFilters).toEqual({});
+    expect(panel.state.sortState).toEqual({ columnKey: "gene", order: "ascend" });
+    expect(panel.props.resetColumnFilters).toHaveBeenCalledTimes(1);
+    expect(storage.setItem).not.toHaveBeenCalled();
+    expect(makePanel("case-2").state).toMatchObject({
+      columnFilters: {}, sortState: { columnKey: null, order: null }, columnLayoutPast: [], columnLayoutFuture: [],
+    });
+  });
+
+  it("leaves history and active filters/sort intact during paging and clears redo on a new filter edit", () => {
+    const panel = makePanel();
+    const filters = { tier: [1] };
+    const sorter = { columnKey: "gene", order: "descend" };
+    panel.handleTableChange({}, filters, sorter, { action: "filter" });
+    panel.handleColumnResizeStop("gene")(null, { size: { width: 350 } });
+    panel.handleUndoColumns();
+    panel.handleTableChange({ current: 3, pageSize: 10 }, {}, {}, { action: "paginate" });
+    expect(panel.state).toMatchObject({ currentPage: 3, pageSize: 10, columnFilters: filters, sortState: sorter });
+    expect(panel.state.columnLayoutPast).toHaveLength(1);
+    expect(panel.state.columnLayoutFuture).toHaveLength(1);
+    panel.handleTableChange({}, { tier: [1], empty: null }, sorter, { action: "filter" });
+    expect(panel.state.columnLayoutFuture).toHaveLength(1);
+    panel.handleRedoColumns();
+    expect(panel.state).toMatchObject({ currentPage: 3, pageSize: 10, columnWidths: { gene: 350 } });
+    panel.handleUndoColumns();
+    panel.handleTableChange({}, { tier: [2] }, sorter, { action: "filter" });
+    expect(panel.props.columnFilters).toEqual({ tier: [2] });
+    expect(panel.state.columnLayoutFuture).toEqual([]);
+    // Normal filtering still resets the page, but the previous page is never a history entry.
+    expect(panel.state).toMatchObject({ currentPage: 1, pageSize: 10 });
+  });
+
+  it("adopts externally restored Redux filters as a baseline without making them undoable", () => {
+    const panel = makePanel();
+    panel.handleColumnPinToggle("gene");
+    panel.handleUndoColumns();
+    const previousProps = panel.props;
+    panel.props = { ...panel.props, columnFilters: { gene: ["TP53"] } };
+    panel.componentDidUpdate(previousProps);
+    expect(panel.state).toMatchObject({ columnFilters: { gene: ["TP53"] }, columnLayoutPast: [], columnLayoutFuture: [] });
+    panel.handleUndoColumns();
+    expect(panel.props.columnFilters).toEqual({ gene: ["TP53"] });
+    panel.handleResetFilters();
+    expect(panel.state.columnLayoutPast).toHaveLength(1);
+    panel.handleUndoColumns();
+    expect(panel.props.columnFilters).toEqual({ gene: ["TP53"] });
+    const fetching = panel.props;
+    panel.props = { ...panel.props, loading: true, columnFilters: {} };
+    panel.componentDidUpdate(fetching);
+    expect(panel.state).toMatchObject({ columnFilters: {}, columnLayoutPast: [], columnLayoutFuture: [] });
+  });
+
+  it("clears session history at case/configuration/storage boundaries without recording restoration", () => {
+    const panel = makePanel();
+    const edit = () => panel.handleColumnPinToggle("gene");
+    const cleared = () => {
+      expect(panel.state.columnLayoutPast).toEqual([]);
+      expect(panel.state.columnLayoutFuture).toEqual([]);
+      expect(panel.pendingColumnWidths).toEqual({});
+    };
+    edit();
+    const equivalent = panel.props;
+    panel.props = { ...panel.props, data: { filteredEventsColumns: [{ id: "gene" }, { id: "tier" }] } };
+    panel.componentDidUpdate(equivalent);
+    panel.handleColumnLayoutStorage({ key: "unrelated" });
+    expect(panel.state.columnLayoutPast).toHaveLength(1);
+    const previous = panel.props;
+    panel.props = { ...previous, id: "case-2" };
+    panel.componentDidUpdate(previous);
+    cleared();
+    edit();
+    panel.handleUndoColumns();
+    panel.handleColumnResize("gene")(null, { size: { width: 800 } });
+    saveColumnLayout({ columnWidths: { gene: 410 } });
+    panel.handleColumnLayoutStorage({ key: COLUMN_LAYOUT_STORAGE_KEY });
+    cleared();
+    expect(panel.state.columnWidths.gene).toBe(410);
+    edit();
+    const oldConfiguration = panel.props;
+    panel.props = { ...panel.props, dataset: { defaultVisibleFilteredEventsColumns: ["tier"] } };
+    panel.componentDidUpdate(oldConfiguration);
+    cleared();
+    expect(panel.state.selectedColumnKeys).toEqual(["tier", "caller"]);
+    edit();
+    const oldDataset = panel.props;
+    panel.props = { ...panel.props, dataset: { ...panel.props.dataset, id: "dataset-2" } };
+    panel.componentDidUpdate(oldDataset);
+    cleared();
+    edit();
+    panel.handleColumnLayoutStorage({ key: null });
+    cleared();
+    edit();
+    panel.componentWillUnmount();
+    const before = panel.state;
+    panel.handleUndoColumns();
+    panel.handleRedoColumns();
+    panel.handleResetColumns();
+    expect(panel.state).toBe(before);
+    panel.componentDidMount();
+    cleared();
+  });
+
   it("keeps interactions functional if storage is unavailable", () => {
     storage.getItem.mockImplementation(() => { throw new Error("denied"); });
     storage.setItem.mockImplementation(() => { throw new Error("full"); });
@@ -296,6 +520,12 @@ describe("FilteredEventsListPanel saved browser layout", () => {
       selectedColumnKeys: ["gene", "tier", "caller"],
     });
     expect(panel.props.resetColumnFilters).not.toHaveBeenCalled();
+    panel.handleUndoColumns();
+    expect(panel.state.selectedColumnKeys).toEqual(["tier"]);
+    expect(panel.state.columnOrderKeys).toEqual(["tier", "gene"]);
+    panel.handleRedoColumns();
+    expect(panel.state.selectedColumnKeys).toEqual(["gene", "tier", "caller"]);
+    expect(panel.state.columnOrderKeys).toEqual([]);
   });
 });
 
@@ -318,8 +548,9 @@ describe("FilteredEventsListPanel default visible columns", () => {
       resetColumnFilters,
     });
     panel.fetchTierCountsForRecords = jest.fn();
-    panel.setState = (nextState) => {
-      panel.state = { ...panel.state, ...nextState };
+    panel.setState = (update, callback) => {
+      panel.state = { ...panel.state, ...(typeof update === "function" ? update(panel.state) : update) };
+      callback?.();
     };
 
     panel.componentDidMount();
@@ -483,8 +714,9 @@ describe("FilteredEventsListPanel header interactions", () => {
       dataset: {}, inViewport: true, columnFilters: {},
       resetColumnFilters: jest.fn(), setColumnFilters: jest.fn(),
     });
-    panel.setState = (update) => {
+    panel.setState = (update, callback) => {
       panel.state = { ...panel.state, ...(typeof update === "function" ? update(panel.state) : update) };
+      callback?.();
     };
     panel.componentDidMount();
     return panel;
@@ -638,6 +870,69 @@ describe("FilteredEventsListPanel header interactions", () => {
     expect(resetColumns.props.type).toBe(resetFilters.props.type);
     expect(resetColumns.props.size).toBe(resetFilters.props.size);
     expect(resetColumns.props.onClick).not.toBe(resetFilters.props.onClick);
+  });
+
+  it("provides named Undo/Redo Columns controls with accurate disabled states", () => {
+    const panel = makePanel();
+    const button = (handler) => findElementByType(panel.render(), "Button", (element) =>
+      element.props.onClick === handler
+    );
+    expect(button(panel.handleUndoColumns).props).toMatchObject({
+      children: "components.filtered-events-panel.undo-columns", disabled: true,
+      title: "components.filtered-events-panel.undo-columns-description",
+    });
+    expect(button(panel.handleRedoColumns).props).toMatchObject({
+      children: "components.filtered-events-panel.redo-columns", disabled: true,
+      title: "components.filtered-events-panel.redo-columns-description",
+    });
+    const original = keys(panel);
+    panel.handleColumnSelectionChange(["tier", "caller"]);
+    expect(button(panel.handleUndoColumns).props.disabled).toBe(false);
+    expect(button(panel.handleRedoColumns).props.disabled).toBe(true);
+    button(panel.handleUndoColumns).props.onClick();
+    expect(keys(panel)).toEqual(original);
+    expect(button(panel.handleUndoColumns).props.disabled).toBe(true);
+    expect(button(panel.handleRedoColumns).props.disabled).toBe(false);
+    button(panel.handleRedoColumns).props.onClick();
+    expect(keys(panel)).toEqual(["select", "caller", "tier"]);
+    expect(button(panel.handleRedoColumns).props.disabled).toBe(true);
+  });
+
+  it("replays ascending, descending and cleared sorting through the rendered table", () => {
+    const panel = makePanel();
+    const sortOrder = () => table(panel).props.columns.find((column) => column.key === "gene").sortOrder;
+    for (const order of ["ascend", "descend", null]) {
+      panel.handleTableChange({}, {}, { columnKey: "gene", order }, { action: "sort" });
+      expect(sortOrder()).toBe(order);
+    }
+    expect(panel.state.columnLayoutPast).toHaveLength(3);
+    for (const order of ["descend", "ascend", null]) {
+      panel.handleUndoColumns();
+      expect(sortOrder()).toBe(order);
+    }
+    panel.handleResetFilters(); // Empty filter reset is a no-op, not a new branch.
+    expect(panel.state.columnLayoutFuture).toHaveLength(3);
+    for (const order of ["ascend", "descend", null]) {
+      panel.handleRedoColumns();
+      expect(sortOrder()).toBe(order);
+    }
+    expect(panel.props.setColumnFilters).not.toHaveBeenCalled();
+  });
+
+  it("skips unchanged default widths and restores actual header widths through undo/redo", () => {
+    const panel = makePanel();
+    const width = () => table(panel).props.columns.find((column) => column.key === "gene").width;
+    const original = width();
+    header(panel, "gene").onResizeStop(null, { size: { width: original } });
+    expect(panel.state.columnLayoutPast).toEqual([]);
+    header(panel, "gene").onResizeStop(null, { size: { width: 350 } });
+    expect(width()).toBe(350);
+    expect(panel.state.columnLayoutPast).toHaveLength(1);
+    panel.handleUndoColumns();
+    expect(width()).toBe(original);
+    expect(panel.state.columnWidths).toEqual({});
+    panel.handleRedoColumns();
+    expect(width()).toBe(350);
   });
 
   it("resets user order and drag state with Reset Columns/configuration without losing pagination", () => {

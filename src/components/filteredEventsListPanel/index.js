@@ -49,6 +49,13 @@ import getDefaultVisibleFilteredEventsColumnKeys, {
 import { applyColumnPins, moveColumnKey, orderMovableColumns } from "./columnOrder";
 import ColumnPinControl from "./columnPinControl";
 import ColumnTitle from "./columnTitle";
+import {
+  equalColumnFilters,
+  getColumnLayoutPersistencePatch,
+  recordColumnLayoutChange,
+  snapshotColumnFilters,
+  stepColumnLayoutHistory,
+} from "./columnLayoutHistory";
 import { getTableReviewRecords, getEventNavigation, getEventNavigationKey } from "./eventNavigation";
 import { captureTableReviewPosition, restoreTableReviewPosition } from "./tableReviewPosition";
 import ResizableTitle, {
@@ -217,13 +224,55 @@ export class FilteredEventsListPanel extends Component {
   handleResetFilters = () => {
     this.clearReviewPosition();
     this.setState({ currentPage: 1 });
+    this.changeColumnLayout({ columnFilters: {} }, false);
     this.props.resetColumnFilters();
   };
 
   handleResetColumns = () => {
-    this.initializeSelectedColumns();
-    this.setState({ columnOrderKeys: [] }, () => {
-      this.persistColumnLayout({ columnOrderKeys: [] });
+    this.changeColumnLayout({
+      selectedColumnKeys: this.getDefaultColumnKeys(),
+      columnOrderKeys: [],
+    });
+  };
+
+  updateColumnLayout = (update, replaceColumnOrder = false, dispatchFilters = true) => {
+    if (this.unmounted) return;
+    this.pendingColumnWidths = {};
+    let persistencePatch;
+    let changedFilters;
+    this.setState((previous) => {
+      const next = update(previous);
+      persistencePatch = next ? getColumnLayoutPersistencePatch(previous, next) : null;
+      changedFilters = next && !equalColumnFilters(previous.columnFilters, next.columnFilters)
+        ? next.columnFilters : null;
+      return next ? { ...next, draggingColumnKey: null } :
+        (previous.draggingColumnKey === null ? null : { draggingColumnKey: null });
+    }, () => {
+      if (persistencePatch && Object.keys(persistencePatch).length) {
+        this.persistColumnLayout(persistencePatch, { replaceColumnOrder });
+      }
+      if (dispatchFilters && changedFilters) this.props.setColumnFilters(changedFilters);
+    });
+  };
+
+  changeColumnLayout = (patch, dispatchFilters = true) => this.updateColumnLayout((previous) =>
+    recordColumnLayoutChange(previous, typeof patch === "function" ? patch(previous) : patch),
+    false, dispatchFilters,
+  );
+
+  handleUndoColumns = () => this.updateColumnLayout((previous) =>
+    stepColumnLayoutHistory(previous, "undo"), true,
+  );
+
+  handleRedoColumns = () => this.updateColumnLayout((previous) =>
+    stepColumnLayoutHistory(previous, "redo"), true,
+  );
+
+  clearColumnLayoutHistory = () => {
+    this.pendingColumnWidths = {};
+    this.setState({
+      columnFilters: snapshotColumnFilters(this.props.columnFilters),
+      columnLayoutPast: [], columnLayoutFuture: [], draggingColumnKey: null,
     });
   };
 
@@ -308,6 +357,8 @@ export class FilteredEventsListPanel extends Component {
   state = {
     eventType: "all",
     selectedColumnKeys: [],
+    // Mirror the last accepted Redux filters for transactional history, not rendering.
+    columnFilters: snapshotColumnFilters(this.props.columnFilters),
     sortState: {
       columnKey: null,
       order: null,
@@ -315,6 +366,8 @@ export class FilteredEventsListPanel extends Component {
     columnWidths: {},
     columnOrderKeys: [],
     pinnedColumnKeys: [],
+    columnLayoutPast: [],
+    columnLayoutFuture: [],
     draggingColumnKey: null,
     pageSize: 50,
     currentPage: 1,
@@ -394,7 +447,7 @@ export class FilteredEventsListPanel extends Component {
   };
 
   handleColumnSelectionChange = (selectedKeys) => {
-    this.setState({ selectedColumnKeys: selectedKeys, draggingColumnKey: null });
+    this.changeColumnLayout({ selectedColumnKeys: selectedKeys });
   };
 
   handleTierChange = async (record, tier) => {
@@ -425,6 +478,8 @@ export class FilteredEventsListPanel extends Component {
     this.pendingColumnWidths = {};
     this.setState({
       ...readColumnLayout(),
+      columnLayoutPast: [],
+      columnLayoutFuture: [],
       draggingColumnKey: null,
     });
   };
@@ -440,7 +495,7 @@ export class FilteredEventsListPanel extends Component {
     }
   };
 
-  persistColumnLayout = (patch) => {
+  persistColumnLayout = (patch, options) => {
     if (this.unmounted) return;
     // Caller-owned modal columns can reuse keys with unrelated meanings.
     // Only configured data-column widths are portable between tables/cases.
@@ -451,7 +506,7 @@ export class FilteredEventsListPanel extends Component {
     const columnWidths = Object.fromEntries(
       Object.entries(patch.columnWidths || {}).filter(([key]) => configuredKeys.has(key)),
     );
-    saveColumnLayout({ ...patch, columnWidths });
+    saveColumnLayout({ ...patch, columnWidths }, undefined, options);
   };
 
   componentDidMount() {
@@ -469,13 +524,19 @@ export class FilteredEventsListPanel extends Component {
   componentDidUpdate(prevProps) {
     const contextChanged = prevProps.id !== this.props.id ||
       prevProps.dataset?.id !== this.props.dataset?.id;
-    const filtersChanged = JSON.stringify(prevProps.columnFilters || {}) !==
-      JSON.stringify(this.props.columnFilters || {});
+    const filtersChanged = !equalColumnFilters(prevProps.columnFilters, this.props.columnFilters);
     if (contextChanged || filtersChanged) {
       this.clearReviewPosition();
       this.setState({ currentPage: 1 });
     }
-    if (contextChanged) this.restoreVariantReviewStatus(true);
+    if (contextChanged) {
+      this.restoreVariantReviewStatus(true);
+      this.clearColumnLayoutHistory();
+    } else if (filtersChanged && !equalColumnFilters(this.state.columnFilters, this.props.columnFilters)) {
+      // Fetches and other panels may replace Redux filters. Adopt that baseline,
+      // but never offer to undo initialization or replay stale filter snapshots.
+      this.clearColumnLayoutHistory();
+    }
     if (!contextChanged && !prevProps.selectedFilteredEvent && this.props.selectedFilteredEvent) {
       this.captureReviewPosition();
     }
@@ -532,8 +593,12 @@ export class FilteredEventsListPanel extends Component {
   };
 
   initializeSelectedColumns = () => {
+    this.pendingColumnWidths = {};
     this.setState({
       selectedColumnKeys: this.getDefaultColumnKeys(),
+      columnFilters: snapshotColumnFilters(this.props.columnFilters),
+      columnLayoutPast: [],
+      columnLayoutFuture: [],
       draggingColumnKey: null,
     });
   };
@@ -546,12 +611,11 @@ export class FilteredEventsListPanel extends Component {
     ].some((column) => column.id === columnKey);
     if (!configured) return;
 
-    this.setState(({ pinnedColumnKeys }) => ({
+    this.changeColumnLayout(({ pinnedColumnKeys }) => ({
       pinnedColumnKeys: pinnedColumnKeys.includes(columnKey)
         ? pinnedColumnKeys.filter((key) => key !== columnKey)
         : [...pinnedColumnKeys, columnKey],
-      draggingColumnKey: null,
-    }), () => this.persistColumnLayout({ pinnedColumnKeys: this.state.pinnedColumnKeys }));
+    }));
   };
 
   handleColumnDragStart = (columnKey) => {
@@ -569,10 +633,9 @@ export class FilteredEventsListPanel extends Component {
       this.handleColumnDragEnd();
       return;
     }
-    this.setState(({ columnOrderKeys }) => ({
+    this.changeColumnLayout(({ columnOrderKeys }) => ({
       columnOrderKeys: mergeColumnOrder(columnOrderKeys, reordered),
-      draggingColumnKey: null,
-    }), () => this.persistColumnLayout({ columnOrderKeys: reordered }));
+    }));
   };
 
   handleColumnResize = (columnKey) => (_, { size } = {}) => {
@@ -580,40 +643,35 @@ export class FilteredEventsListPanel extends Component {
     this.pendingColumnWidths[columnKey] = clampColumnWidth(size.width);
   };
 
-  handleColumnResizeStop = (columnKey) => (event, data) => {
+  handleColumnResizeStop = (columnKey, defaultWidth) => (event, data) => {
     if (this.unmounted) return;
     this.handleColumnResize(columnKey)(event, data);
-    const widths = this.pendingColumnWidths;
+    const width = this.pendingColumnWidths[columnKey];
     this.pendingColumnWidths = {};
-    if (Object.keys(widths).length === 0) return;
+    if (width === undefined) return;
 
-    this.setState(({ columnWidths }) =>
-      Object.keys(widths).some((key) => widths[key] !== columnWidths[key])
-        ? { columnWidths: { ...columnWidths, ...widths } }
-        : null,
-      () => this.persistColumnLayout({ columnWidths: widths }),
+    this.changeColumnLayout(({ columnWidths }) =>
+      width === (columnWidths[columnKey] ?? clampColumnWidth(Number(defaultWidth)))
+        ? {}
+        : { columnWidths: { ...columnWidths, [columnKey]: width } },
     );
   };
 
-  handleTableChange = (pagination, filters, sorter) => {
-    const columnFilters = {};
-    Object.keys(filters).forEach((key) => {
-      if (filters[key] && filters[key].length > 0) {
-        columnFilters[key] = filters[key];
-      }
-    });
-
-    const sortState = {
-      columnKey: sorter?.columnKey || null,
-      order: sorter?.order || null,
-    };
-
-    this.props.setColumnFilters(columnFilters);
+  handleTableChange = (pagination, filters, sorter, extra) => {
     this.setState({
-      sortState,
       pageSize: pagination?.pageSize || this.state.pageSize,
       currentPage: pagination?.current || this.state.currentPage,
       draggingColumnKey: null,
+    });
+    // AntD also supplies filters/sorter on pagination; they are not user column
+    // edits and may omit hidden columns. Do not capture or erase them here.
+    if (extra?.action === "paginate") return;
+    this.changeColumnLayout({
+      columnFilters: snapshotColumnFilters(filters),
+      sortState: {
+        columnKey: sorter?.order ? sorter.columnKey || null : null,
+        order: sorter?.order || null,
+      },
     });
   };
 
@@ -819,7 +877,7 @@ export class FilteredEventsListPanel extends Component {
       selectedDataColumns,
       columnWidths,
       this.handleColumnResize,
-      this.handleColumnResizeStop
+      (key) => this.handleColumnResizeStop(key, selectedDataColumns.find((column) => column.key === key)?.width)
     );
     const visibleColumns = [checkboxColumn, ...resizableColumns];
     const tableScrollWidth = visibleColumns.reduce(
@@ -913,6 +971,7 @@ export class FilteredEventsListPanel extends Component {
                 <Col flex="auto" className="filtered-events-column-controls">
                   <Select
                     mode="multiple"
+                    aria-label={t("components.filtered-events-panel.select-columns")}
                     placeholder={t(
                       "components.filtered-events-panel.select-columns"
                     )}
@@ -939,6 +998,22 @@ export class FilteredEventsListPanel extends Component {
                     className="reset-columns-btn"
                   >
                     {t("components.filtered-events-panel.reset-columns")}
+                  </Button>
+                  <Button
+                    type="link"
+                    onClick={this.handleUndoColumns}
+                    disabled={this.state.columnLayoutPast.length === 0}
+                    title={t("components.filtered-events-panel.undo-columns-description")}
+                  >
+                    {t("components.filtered-events-panel.undo-columns")}
+                  </Button>
+                  <Button
+                    type="link"
+                    onClick={this.handleRedoColumns}
+                    disabled={this.state.columnLayoutFuture.length === 0}
+                    title={t("components.filtered-events-panel.redo-columns-description")}
+                  >
+                    {t("components.filtered-events-panel.redo-columns")}
                   </Button>
                 </Col>
               )}

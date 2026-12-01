@@ -55,6 +55,24 @@ describe("browser-wide column layouts", () => {
     expect(readColumnLayout(storage)).toEqual({ columnWidths: { gene: 270, tier: 140 }, columnOrderKeys: [], pinnedColumnKeys: [] });
   });
 
+  it("removes explicitly cleared widths while preserving unrelated dataset preferences", () => {
+    const storage = makeStorage();
+    saveColumnLayout({ columnWidths: { gene: 270, otherDataset: 400 }, pinnedColumnKeys: ["gene"] }, storage);
+    saveColumnLayout({ columnWidths: { gene: null, otherDataset: undefined, tier: 150 } }, storage);
+    expect(readColumnLayout(storage)).toEqual({
+      columnWidths: { otherDataset: 400, tier: 150 }, columnOrderKeys: [], pinnedColumnKeys: ["gene"],
+    });
+  });
+
+  it("can restore an exact order snapshot without retaining newly introduced keys", () => {
+    const storage = makeStorage();
+    saveColumnLayout({ columnOrderKeys: ["tier", "otherDataset", "gene"] }, storage);
+    saveColumnLayout({ columnOrderKeys: ["gene", "otherDataset"] }, storage, { replaceColumnOrder: true });
+    expect(readColumnLayout(storage).columnOrderKeys).toEqual(["gene", "otherDataset"]);
+    saveColumnLayout({ columnWidths: { gene: 250 } }, storage, { replaceColumnOrder: true });
+    expect(readColumnLayout(storage).columnOrderKeys).toEqual(["gene", "otherDataset"]);
+  });
+
   it("validates pins and preserves them across unrelated layout edits", () => {
     const storage = makeStorage();
     saveColumnLayout({
