@@ -48,6 +48,7 @@ import getDefaultVisibleFilteredEventsColumnKeys, {
 } from "./defaultVisibleFilteredEventsColumns";
 import { applyColumnPins, moveColumnKey, orderMovableColumns } from "./columnOrder";
 import ColumnPinControl from "./columnPinControl";
+import ColumnTitle from "./columnTitle";
 import { getTableReviewRecords, getEventNavigation, getEventNavigationKey } from "./eventNavigation";
 import { captureTableReviewPosition, restoreTableReviewPosition } from "./tableReviewPosition";
 import ResizableTitle, {
@@ -722,6 +723,9 @@ export class FilteredEventsListPanel extends Component {
       .map((column) => column.key);
     const withHeaderControls = (column, movable = false) => ({
       ...column,
+      title: typeof column.title === "function"
+        ? (titleProps) => <ColumnTitle title={column.title(titleProps)} />
+        : <ColumnTitle title={column.title} />,
       ...(column.sorter
         ? {
             showSorterTooltip: false,
@@ -755,7 +759,7 @@ export class FilteredEventsListPanel extends Component {
         const title = getColumnTitle(column.title);
         col.title = (
           <span className="filtered-events-column-title">
-            <span className="filtered-events-column-title-text">{column.title}</span>
+            {col.title}
             <ColumnPinControl
               columnKey={column.key}
               pinned={pinned}
