@@ -168,12 +168,12 @@ it("disables invalid identities, refuses stale user writes, and warns if persist
   expect(card.props.onClick).not.toHaveBeenCalled();
 });
 
-it("uses event-row dimming colors without whole-card opacity or dimmed checkbox controls", () => {
+it("uses a separate viewed surface color without dimming the card controls", () => {
   const styles = fs.readFileSync(path.join(__dirname, "../../containers/listView/index.style.js"), "utf8");
   const viewedRules = Array.from(styles.matchAll(/([^{}]+)\{([^{}]*)\}/g))
     .filter(rule => rule[1].includes("case-report-card-viewed"));
   expect(viewedRules.length).toBeGreaterThan(0);
-  expect(viewedRules.some(rule => rule[2].includes("background: #f5f5f5"))).toBe(true);
+  expect(viewedRules.some(rule => rule[2].includes("background: #e1e4e8"))).toBe(true);
   for (const [, selector, declarations] of viewedRules) {
     expect(declarations).toContain("color: #595959");
     expect(declarations).not.toContain("opacity");

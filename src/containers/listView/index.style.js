@@ -102,10 +102,10 @@ const Wrapper = styled.div`
   .case-report-card .ant-card-body {
     min-height: 120px;
   }
-  /* Match viewed event rows without dimming links, badges or controls. */
+  /* Keep viewed cards distinct from the gallery without dimming controls. */
   .case-report-card-viewed,
   .case-report-card-viewed .ant-card-actions {
-    background: #f5f5f5;
+    background: #e1e4e8;
     color: #595959;
   }
   .case-report-card-viewed .ant-typography:not(a),
