@@ -55,10 +55,9 @@ export class CaseReportCard extends Component {
     if (!storageKey || storageKey !== this.state.storageKey) return;
     const signedOut = event.target.checked;
     const saved = saveCaseReviewStatus(storageKey, "signedOut", signedOut);
-    this.setState(previous => ({
-      status: { ...(saved ? readCaseReviewStatus(storageKey) : previous.status), signedOut },
-    }));
-    if (!saved) {
+    if (saved) {
+      this.setState({ status: readCaseReviewStatus(storageKey) });
+    } else {
       message.warning(this.props.t("containers.list-view.case-status.save-failed"));
     }
   };

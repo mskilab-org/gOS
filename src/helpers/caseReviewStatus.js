@@ -1,4 +1,8 @@
+import EventEmitter from "eventemitter3";
 import { getSourceCaseIdentity } from "./browseScope";
+
+// Native storage events reach other tabs, but not the tab that saved the checkbox.
+export const caseReviewEvents = new EventEmitter();
 
 // Local convenience state only; not a clinical sign-off or an interpretation.
 const STORAGE_PREFIX = "gos.caseReviewStatus.v1:";
@@ -37,8 +41,9 @@ export function saveCaseReviewStatus(key, field, value, storage) {
     if (!target) return false;
     const status = readCaseReviewStatus(key, target);
     target.setItem(key, JSON.stringify({ ...status, [field]: value }));
-    return true;
   } catch (_) {
     return false;
   }
+  if (field === "signedOut") caseReviewEvents.emit("signedOutChanged", key);
+  return true;
 }

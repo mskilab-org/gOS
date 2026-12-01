@@ -16,6 +16,7 @@ jest.mock("@ant-design/icons", () => ({
   DownOutlined: "down",
   LoadingOutlined: "loading",
 }));
+jest.mock("../caseSignedOutLabel", () => "case-signed-out-label");
 jest.mock("../../helpers/staticManifests", () => ({
   loadConfiguredManifestsWithStatus: jest.fn(),
 }));
@@ -100,6 +101,11 @@ describe("PatientCaseSwitcher", () => {
         "aria-label": "components.patient-case-switcher.current",
       },
     });
+    for (const [i, item] of component.getMenuItems().entries()) {
+      const status = item.label.props.children[0].props.children.at(-1);
+      expect(status.type).toBe("case-signed-out-label");
+      expect(status.props.record).toEqual(component.state.cases[i].identity);
+    }
     expect(currentContext.props.className).toBe(
       "patient-case-switcher-option-context-row",
     );

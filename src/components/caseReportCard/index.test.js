@@ -6,7 +6,7 @@ import path from "path";
 
 jest.mock("../../helpers/field", () => class Field {});
 jest.mock("react-i18next", () => ({ withTranslation: () => Component => Component }));
-jest.mock("antd", () => ({ Card: "Card", Checkbox: "Checkbox", Tooltip: "Tooltip", message: { warning: jest.fn() } }));
+jest.mock("antd", () => ({ Card: "Card", Checkbox: "Checkbox", Tooltip: "Tooltip", Typography: { Text: "Text" }, message: { warning: jest.fn() } }));
 jest.mock("../../helpers/userAuth", () => ({
   getCurrentUserId: jest.fn(() => "alice"),
   userAuthRepository: { emitter: { on: jest.fn(), off: jest.fn() } },
@@ -14,6 +14,7 @@ jest.mock("../../helpers/userAuth", () => ({
 
 import { message } from "antd";
 import { CaseReportCard } from "./index";
+import CaseSignedOutLabel from "../caseSignedOutLabel";
 import { getCurrentUserId, userAuthRepository } from "../../helpers/userAuth";
 import { getCaseReviewStorageKey, readCaseReviewStatus, saveCaseReviewStatus } from "../../helpers/caseReviewStatus";
 import translations from "../../translations/en/common.json";
@@ -93,6 +94,36 @@ it("toggles on and off independently of viewed status and persists across remoun
   expect(reloaded.props.onClick).not.toHaveBeenCalled();
 });
 
+it("keeps the dropdown label in sync with the checkbox for its user and source case only", () => {
+  const card = createCard();
+  const label = new CaseSignedOutLabel({ record, children: "signed out" });
+  label.forceUpdate = jest.fn();
+  label.componentDidMount();
+  try {
+    saveCaseReviewStatus(key(), "viewed", true);
+    toggle(createCard({ record: { ...record, datasetId: "other" } }), true);
+    expect(label.forceUpdate).not.toHaveBeenCalled();
+    expect(label.render()).toBeNull();
+    toggle(card, true);
+    expect(label.forceUpdate).toHaveBeenCalledTimes(1);
+    expect(label.render().props.children).toBe("signed out");
+    getCurrentUserId.mockReturnValue("bob");
+    const userChanged = userAuthRepository.emitter.on.mock.calls[0][1];
+    userChanged();
+    expect(label.forceUpdate).toHaveBeenCalledTimes(2);
+    expect(label.render()).toBeNull();
+    getCurrentUserId.mockReturnValue("alice");
+    toggle(card, false);
+    expect(label.forceUpdate).toHaveBeenCalledTimes(3);
+    expect(label.render()).toBeNull();
+  } finally {
+    label.componentWillUnmount();
+  }
+  toggle(card, true);
+  expect(label.forceUpdate).toHaveBeenCalledTimes(3);
+  expect(window.removeEventListener).toHaveBeenCalledWith("storage", label.refresh);
+});
+
 it("stops checkbox/label clicks, modifier clicks and keyboard events but keeps card navigation", () => {
   const card = createCard();
   for (const modifiers of [{}, { ctrlKey: true }, { metaKey: true }]) {
@@ -168,6 +199,7 @@ it("disables invalid identities, refuses stale user writes, and warns if persist
   card.restoreStatus();
   window.localStorage.setItem.mockImplementation(() => { throw new Error("full"); });
   expect(() => toggle(card, true)).not.toThrow();
+  expect(checkbox(card).props.checked).toBe(false);
   expect(message.warning).toHaveBeenCalledWith("Case status could not be saved in this browser.");
   expect(card.props.onClick).not.toHaveBeenCalled();
 });

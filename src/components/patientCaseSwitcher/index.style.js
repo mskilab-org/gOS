@@ -15,10 +15,10 @@ export const PatientCaseMenuStyle = createGlobalStyle`
   .patient-case-switcher-menu .patient-case-switcher-option-heading {
     display: flex;
     align-items: baseline;
-    justify-content: space-between;
     gap: 12px;
   }
   .patient-case-switcher-menu .patient-case-switcher-option-pair {
+    margin-right: auto;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

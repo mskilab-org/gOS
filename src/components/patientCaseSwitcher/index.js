@@ -9,6 +9,7 @@ import {
   LoadingOutlined,
 } from "@ant-design/icons";
 import datasetsActions from "../../redux/datasets/actions";
+import CaseSignedOutLabel from "../caseSignedOutLabel";
 import { loadConfiguredManifestsWithStatus } from "../../helpers/staticManifests";
 import {
   findPatientCases,
@@ -164,6 +165,9 @@ export class PatientCaseSwitcher extends Component {
                   aria-label={t("components.patient-case-switcher.current")}
                 />
               ) : null}
+              <CaseSignedOutLabel record={patientCase.identity}>
+                {t("containers.list-view.case-status.signed-out-label")}
+              </CaseSignedOutLabel>
             </div>
             <div className="patient-case-switcher-option-context-row">
               <Text

@@ -272,6 +272,7 @@
       "no_data": "No data available",
       "case-status": {
         "signed-out": "Sign out",
+        "signed-out-label": "signed out",
         "save-failed": "Case status could not be saved in this browser."
       },
       "tabs": {

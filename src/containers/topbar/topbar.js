@@ -2,10 +2,11 @@ import React, { Component } from "react";
 import { connect } from "react-redux";
 import { withRouter } from "react-router-dom";
 import { withTranslation } from "react-i18next";
-import { Layout, Space, Spin, Select, Avatar, Progress, Typography } from "antd";
+import { Flex, Layout, Space, Spin, Select, Avatar, Progress, Typography } from "antd";
 import { LoadingOutlined } from "@ant-design/icons";
 import TopbarWrapper from "./topbar.style";
 import SignInButton from "./signInButton";
+import CaseSignedOutLabel from "../../components/caseSignedOutLabel";
 import { siteConfig } from "../../settings";
 import logo from "../../assets/images/logo.png";
 import caseReportsActions from "../../redux/caseReports/actions";
@@ -228,8 +229,8 @@ export class Topbar extends Component {
                         value={this.getReportOptionValue(report)}
                         label={report.pair}
                       >
-                        <div className="demo-option-label-item">
-                          <Space>
+                        <Flex align="center" justify="space-between" gap={12}>
+                          <Space style={{ minWidth: 0, overflow: "hidden" }}>
                             {this.reportFieldValue(
                               report,
                               "tumor_type",
@@ -258,7 +259,10 @@ export class Topbar extends Component {
                               "inferred_sex",
                             )}
                           </Space>
-                        </div>
+                          <CaseSignedOutLabel record={report}>
+                            {t("containers.list-view.case-status.signed-out-label")}
+                          </CaseSignedOutLabel>
+                        </Flex>
                       </Option>
                     ))}
                   </Select>
