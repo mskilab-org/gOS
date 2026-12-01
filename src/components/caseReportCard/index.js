@@ -1,5 +1,6 @@
 import React, { Component } from "react";
-import { Card, Checkbox, Tooltip, message } from "antd";
+import { Button, Card, Checkbox, Space, Tooltip, message } from "antd";
+import { MailOutlined } from "@ant-design/icons";
 import { withTranslation } from "react-i18next";
 import { getCurrentUserId, userAuthRepository } from "../../helpers/userAuth";
 import {
@@ -14,6 +15,8 @@ export class CaseReportCard extends Component {
     const storageKey = this.getStorageKey();
     this.state = { storageKey, status: readCaseReviewStatus(storageKey) };
   }
+
+  checkboxRef = React.createRef();
 
   getStorageKey = () => getCaseReviewStorageKey({
     ...this.props.record,
@@ -49,23 +52,33 @@ export class CaseReportCard extends Component {
 
   stopPropagation = (event) => event.stopPropagation();
 
-  handleSignedOutChange = (event) => {
-    event.stopPropagation();
+  saveStatus = (field, value, afterSave) => {
     const storageKey = this.getStorageKey();
     if (!storageKey || storageKey !== this.state.storageKey) return;
-    const signedOut = event.target.checked;
-    const saved = saveCaseReviewStatus(storageKey, "signedOut", signedOut);
-    if (saved) {
-      this.setState({ status: readCaseReviewStatus(storageKey) });
+    if (saveCaseReviewStatus(storageKey, field, value)) {
+      this.setState({ status: readCaseReviewStatus(storageKey) }, afterSave);
     } else {
       message.warning(this.props.t("containers.list-view.case-status.save-failed"));
     }
   };
 
+  handleSignedOutChange = (event) => {
+    event.stopPropagation();
+    this.saveStatus("signedOut", event.target.checked);
+  };
+
+  handleMarkUnread = (event) => {
+    event.stopPropagation();
+    // The button disappears on success; keep keyboard focus on this card.
+    const returnFocus = event.detail === 0 ? () => this.checkboxRef.current?.focus() : undefined;
+    this.saveStatus("viewed", false, returnFocus);
+  };
+
   render() {
-    const { record, t, i18n, tReady, title, children, className = "", ...cardProps } = this.props;
+    const { record, t, i18n, tReady, title, extra, children, className = "", ...cardProps } = this.props;
     const { storageKey, status } = this.state;
     const signedOutLabel = t("containers.list-view.case-status.signed-out");
+    const unreadLabel = t("containers.list-view.case-status.mark-unread");
     return (
       <Card
         {...cardProps}
@@ -75,6 +88,7 @@ export class CaseReportCard extends Component {
             <Tooltip title={signedOutLabel} mouseEnterDelay={0.05} trigger={["hover", "focus"]}>
               <span className="case-report-status" onClick={this.stopPropagation} onKeyDown={this.stopPropagation}>
                 <Checkbox
+                  ref={this.checkboxRef}
                   aria-label={signedOutLabel}
                   checked={status.signedOut}
                   disabled={!storageKey}
@@ -85,6 +99,21 @@ export class CaseReportCard extends Component {
             {title}
           </div>
         }
+        extra={status.viewed ? (
+          <Space size={4}>
+            {extra}
+            <Tooltip title={unreadLabel} mouseEnterDelay={0.05} trigger={["hover", "focus"]}>
+              <Button
+                type="text"
+                size="small"
+                icon={<MailOutlined />}
+                aria-label={unreadLabel}
+                onClick={this.handleMarkUnread}
+                onKeyDown={this.stopPropagation}
+              />
+            </Tooltip>
+          </Space>
+        ) : extra}
       >
         {children}
       </Card>

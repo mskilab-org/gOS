@@ -28,6 +28,8 @@ import {
 const { updateTab, updateDomains, updateCaseReport } = settingsActions;
 
 export class DetailView extends Component {
+  lastViewedKey = null;
+
   componentDidMount() {
     this.redirectDisabledTab();
     userAuthRepository.emitter.on("userChanged", this.markCaseViewed);
@@ -40,6 +42,9 @@ export class DetailView extends Component {
       prevProps.tabAvailability !== this.props.tabAvailability
     ) {
       this.redirectDisabledTab();
+    }
+    if (prevProps.datasetId !== this.props.datasetId || prevProps.report !== this.props.report) {
+      this.lastViewedKey = null;
     }
     this.markCaseViewed();
   }
@@ -55,7 +60,11 @@ export class DetailView extends Component {
     if (loading || error || !pair || !identity ||
       identity.datasetId !== `${datasetId}` || identity.caseReportId !== `${report}`) return;
     const key = getCaseReviewStorageKey({ ...identity, userId: getCurrentUserId() });
-    if (!readCaseReviewStatus(key).viewed) saveCaseReviewStatus(key, "viewed", true);
+    // A re-render of this visit must not undo a later “Mark as unread” in another tab.
+    if (key !== this.lastViewedKey &&
+      (readCaseReviewStatus(key).viewed || saveCaseReviewStatus(key, "viewed", true))) {
+      this.lastViewedKey = key;
+    }
   };
 
   redirectDisabledTab = () => {

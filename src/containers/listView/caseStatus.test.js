@@ -25,7 +25,7 @@ jest.mock("antd", () => {
     Tooltip: "Tooltip", message: { warning: jest.fn() },
   };
 });
-jest.mock("@ant-design/icons", () => ({ LoadingOutlined: "LoadingOutlined" }));
+jest.mock("@ant-design/icons", () => ({ LoadingOutlined: "LoadingOutlined", MailOutlined: "MailOutlined" }));
 jest.mock("d3", () => ({ groups: () => [] }));
 jest.mock("../../helpers/utility", () => ({ snakeCaseToHumanReadable: text => text, orderListViewFilters: [] }));
 jest.mock("../../helpers/field", () => class Field {});

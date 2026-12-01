@@ -187,6 +187,17 @@ describe("DetailView viewed cases", () => {
     expect(userAuthRepository.emitter.off).toHaveBeenCalledWith("userChanged", detailView.markCaseViewed);
   });
 
+  it("respects a dashboard unread action during an open visit and marks a new visit viewed", () => {
+    const detailView = new DetailView(props());
+    detailView.componentDidMount();
+    saveCaseReviewStatus(key(), "viewed", false);
+    detailView.componentDidUpdate(detailView.props);
+    expect(readCaseReviewStatus(key()).viewed).toBe(false);
+    detailView.componentWillUnmount();
+    new DetailView(props()).componentDidMount();
+    expect(readCaseReviewStatus(key()).viewed).toBe(true);
+  });
+
   it("uses the current local user when they change during a visit", () => {
     const detailView = new DetailView(props());
     detailView.componentDidMount();

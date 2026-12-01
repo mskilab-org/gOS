@@ -6,7 +6,7 @@ import path from "path";
 
 jest.mock("../../helpers/field", () => class Field {});
 jest.mock("react-i18next", () => ({ withTranslation: () => Component => Component }));
-jest.mock("antd", () => ({ Card: "Card", Checkbox: "Checkbox", Tooltip: "Tooltip", Typography: { Text: "Text" }, message: { warning: jest.fn() } }));
+jest.mock("antd", () => ({ Button: "Button", Card: "Card", Checkbox: "Checkbox", Space: "Space", Tooltip: "Tooltip", Typography: { Text: "Text" }, message: { warning: jest.fn() } }));
 jest.mock("../../helpers/userAuth", () => ({
   getCurrentUserId: jest.fn(() => "alice"),
   userAuthRepository: { emitter: { on: jest.fn(), off: jest.fn() } },
@@ -92,6 +92,35 @@ it("toggles on and off independently of viewed status and persists across remoun
   expect(createCard().render().props.className).toContain("case-report-card-viewed");
   expect(card.props.onClick).not.toHaveBeenCalled();
   expect(reloaded.props.onClick).not.toHaveBeenCalled();
+});
+
+it("offers Mark as unread after the header extras only on viewed cards and preserves sign-out", () => {
+  const extra = <span>Badge</span>;
+  const card = createCard({ extra });
+  expect(card.render().props.extra).toBe(extra);
+  saveCaseReviewStatus(key(), "viewed", true);
+  toggle(card, true);
+  const [badge, tooltip] = card.render().props.extra.props.children;
+  expect(badge).toBe(extra);
+  expect(tooltip.props.title).toBe("Mark as unread");
+  const button = tooltip.props.children;
+  expect(button.props["aria-label"]).toBe("Mark as unread");
+  const event = { stopPropagation: jest.fn() };
+  button.props.onClick(event);
+  expect(event.stopPropagation).toHaveBeenCalled();
+  expect(card.props.onClick).not.toHaveBeenCalled();
+  expect(card.render().props.extra).toBe(extra);
+  expect(card.render().props.className).not.toContain("case-report-card-viewed");
+  expect(createCard().state.status).toEqual({ viewed: false, signedOut: true });
+});
+
+it("keeps a viewed card marked viewed when the unread action cannot be saved", () => {
+  saveCaseReviewStatus(key(), "viewed", true);
+  const card = createCard();
+  window.localStorage.setItem.mockImplementation(() => { throw new Error("full"); });
+  card.handleMarkUnread({ stopPropagation: jest.fn() });
+  expect(message.warning).toHaveBeenCalled();
+  expect(card.state.status.viewed).toBe(true);
 });
 
 it("keeps the dropdown label in sync with the checkbox for its user and source case only", () => {
