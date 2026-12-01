@@ -102,6 +102,20 @@ const Wrapper = styled.div`
   .case-report-card .ant-card-body {
     min-height: 120px;
   }
+  /* Match viewed event rows without dimming links, badges or controls. */
+  .case-report-card-viewed,
+  .case-report-card-viewed .ant-card-actions {
+    background: #f5f5f5;
+    color: #595959;
+  }
+  .case-report-card-viewed .ant-typography:not(a),
+  .case-report-card-viewed .ant-statistic-content {
+    color: #595959;
+  }
+  .case-report-status {
+    margin-top: auto;
+    padding-top: 12px;
+  }
   .filters-collapse {
     margin-left: -12px;
   }

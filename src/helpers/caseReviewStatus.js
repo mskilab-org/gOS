@@ -1,0 +1,44 @@
+import { getSourceCaseIdentity } from "./browseScope";
+
+// Local convenience state only; not a clinical sign-off or an interpretation.
+const STORAGE_PREFIX = "gos.caseReviewStatus.v1:";
+const emptyStatus = () => ({ viewed: false, signedOut: false });
+
+export function getCaseReviewStorageKey({ userId = null, ...record } = {}) {
+  const identity = getSourceCaseIdentity(record);
+  return identity
+    ? STORAGE_PREFIX + JSON.stringify([userId, identity.datasetId, identity.caseReportId])
+    : null;
+}
+
+function browserStorage(storage) {
+  return storage ?? (typeof window === "undefined" ? null : window.localStorage);
+}
+
+export function readCaseReviewStatus(key, storage) {
+  if (!key) return emptyStatus();
+  try {
+    const value = JSON.parse(browserStorage(storage)?.getItem(key) ?? "null");
+    return {
+      viewed: value?.viewed === true,
+      signedOut: value?.signedOut === true,
+    };
+  } catch (_) {
+    return emptyStatus();
+  }
+}
+
+export function saveCaseReviewStatus(key, field, value, storage) {
+  if (!key || !["viewed", "signedOut"].includes(field) || typeof value !== "boolean") {
+    return false;
+  }
+  try {
+    const target = browserStorage(storage);
+    if (!target) return false;
+    const status = readCaseReviewStatus(key, target);
+    target.setItem(key, JSON.stringify({ ...status, [field]: value }));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}

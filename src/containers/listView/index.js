@@ -41,6 +41,7 @@ import { normalizeSpecimenDateRangeFilter } from "../../helpers/specimenDate";
 import Wrapper from "./index.style";
 import ContainerDimensions from "react-container-dimensions";
 import InterpretationsAvatar from "../../components/interpretationsAvatar";
+import CaseReportCard from "../../components/caseReportCard";
 import AggregationsPanel from "./aggregationsPanel";
 import CohortsPanel from "./cohortsPanel";
 import HistogramPlot from "../../components/histogramPlot";
@@ -1123,7 +1124,8 @@ export class ListView extends Component {
                                 span={6}
                                 style={{ display: "flex" }}
                               >
-                                <Card
+                                <CaseReportCard
+                                  record={d}
                                   className="case-report-card"
                                   styles={{
                                     body: {
@@ -1388,7 +1390,7 @@ export class ListView extends Component {
                                       ) : null
                                     }
                                   />
-                                </Card>
+                                </CaseReportCard>
                               </Col>
                             ))}
                           </Row>

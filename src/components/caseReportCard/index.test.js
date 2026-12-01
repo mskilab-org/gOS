@@ -1,0 +1,183 @@
+/** @jest-environment node */
+/* eslint-disable import/first */
+import React from "react";
+import fs from "fs";
+import path from "path";
+
+jest.mock("../../helpers/field", () => class Field {});
+jest.mock("react-i18next", () => ({ withTranslation: () => Component => Component }));
+jest.mock("antd", () => ({ Card: "Card", Checkbox: "Checkbox", message: { warning: jest.fn() } }));
+jest.mock("../../helpers/userAuth", () => ({
+  getCurrentUserId: jest.fn(() => "alice"),
+  userAuthRepository: { emitter: { on: jest.fn(), off: jest.fn() } },
+}));
+
+import { message } from "antd";
+import { CaseReportCard } from "./index";
+import { getCurrentUserId, userAuthRepository } from "../../helpers/userAuth";
+import { getCaseReviewStorageKey, readCaseReviewStatus, saveCaseReviewStatus } from "../../helpers/caseReviewStatus";
+import translations from "../../translations/en/common.json";
+
+const record = { datasetId: "dataset-a", caseReportId: "case-1", pair: "display-name", id: "row-id" };
+const key = (source = record, userId = "alice") => getCaseReviewStorageKey({ ...source, userId });
+const createCard = (overrides = {}) => {
+  const card = new CaseReportCard({
+    record,
+    className: "case-report-card",
+    title: "Case title",
+    children: <span>Case details</span>,
+    onClick: jest.fn(),
+    t: name => name.split(".").reduce((value, part) => value[part], translations),
+    ...overrides,
+  });
+  card.setState = update => {
+    card.state = { ...card.state, ...(typeof update === "function" ? update(card.state) : update) };
+  };
+  return card;
+};
+const control = card => card.render().props.children[1];
+const checkbox = card => control(card).props.children;
+const toggle = (card, checked) => {
+  const event = { target: { checked }, stopPropagation: jest.fn() };
+  checkbox(card).props.onChange(event);
+  expect(event.stopPropagation).toHaveBeenCalled();
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  getCurrentUserId.mockReturnValue("alice");
+  const items = new Map();
+  global.window = {
+    localStorage: {
+      getItem: jest.fn(key => items.get(key) ?? null),
+      setItem: jest.fn((key, value) => items.set(key, value)),
+    },
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn(),
+  };
+});
+afterEach(() => { delete global.window; });
+
+it("offers an unchecked Signed out control without marking a merely rendered card viewed", () => {
+  const card = createCard();
+  card.componentDidMount();
+  expect(checkbox(card).props.children).toBe("Signed out");
+  expect(checkbox(card).props.checked).toBe(false);
+  expect(card.render().props.className).toBe("case-report-card");
+  expect(window.localStorage.setItem).not.toHaveBeenCalled();
+  expect(card.render().props.title).toBe("Case title");
+  expect(card.render().props.children[0]).toEqual(card.props.children);
+});
+
+it("toggles on and off independently of viewed status and persists across remount/reload", () => {
+  const card = createCard();
+  toggle(card, true);
+  expect(checkbox(card).props.checked).toBe(true);
+  expect(card.render().props.className).toBe("case-report-card");
+  expect(readCaseReviewStatus(key())).toEqual({ viewed: false, signedOut: true });
+
+  const reloaded = createCard();
+  expect(checkbox(reloaded).props.checked).toBe(true);
+  saveCaseReviewStatus(key(), "viewed", true);
+  toggle(reloaded, false);
+  expect(checkbox(reloaded).props.checked).toBe(false);
+  expect(reloaded.render().props.className).toContain("case-report-card-viewed");
+  expect(readCaseReviewStatus(key())).toEqual({ viewed: true, signedOut: false });
+  expect(checkbox(createCard()).props.checked).toBe(false);
+  expect(createCard().render().props.className).toContain("case-report-card-viewed");
+  expect(card.props.onClick).not.toHaveBeenCalled();
+  expect(reloaded.props.onClick).not.toHaveBeenCalled();
+});
+
+it("stops checkbox/label clicks, modifier clicks and keyboard events but keeps card navigation", () => {
+  const card = createCard();
+  for (const modifiers of [{}, { ctrlKey: true }, { metaKey: true }]) {
+    const event = { ...modifiers, stopPropagation: jest.fn(), preventDefault: jest.fn() };
+    control(card).props.onClick(event);
+    expect(event.stopPropagation).toHaveBeenCalledTimes(1);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  }
+  const space = { key: " ", stopPropagation: jest.fn() };
+  control(card).props.onKeyDown(space);
+  expect(space.stopPropagation).toHaveBeenCalled();
+  toggle(card, true);
+  expect(card.props.onClick).not.toHaveBeenCalled();
+  const cardClick = { metaKey: true };
+  card.render().props.onClick(cardClick);
+  expect(card.props.onClick).toHaveBeenCalledWith(cardClick);
+});
+
+it("isolates cases, source datasets and users even when displayed case IDs match", () => {
+  const card = createCard();
+  toggle(card, true);
+  const otherDataset = { ...record, datasetId: "dataset-b" };
+  card.props = { ...card.props, record: otherDataset };
+  card.componentDidUpdate();
+  expect(checkbox(card).props.checked).toBe(false);
+  expect(createCard({ record: { ...record, caseReportId: "case-2" } }).state.status.signedOut).toBe(false);
+  card.props = { ...card.props, record };
+  card.componentDidUpdate();
+  expect(checkbox(card).props.checked).toBe(true);
+
+  card.componentDidMount();
+  const userChanged = userAuthRepository.emitter.on.mock.calls[0][1];
+  getCurrentUserId.mockReturnValue("bob");
+  userChanged({ userId: "bob" });
+  expect(checkbox(card).props.checked).toBe(false);
+  getCurrentUserId.mockReturnValue(null);
+  userChanged(null);
+  expect(checkbox(card).props.checked).toBe(false);
+  getCurrentUserId.mockReturnValue("alice");
+  userChanged({ userId: "alice" });
+  expect(checkbox(card).props.checked).toBe(true);
+});
+
+it("refreshes visits from a different tab, storage clearing and focus, and cleans up listeners", () => {
+  const card = createCard();
+  card.componentDidMount();
+  expect(window.addEventListener).toHaveBeenCalledWith("storage", card.handleStorage);
+  expect(window.addEventListener).toHaveBeenCalledWith("focus", card.restoreStatus);
+  saveCaseReviewStatus(key(), "viewed", true);
+  card.handleStorage({ key: key() });
+  expect(card.render().props.className).toContain("case-report-card-viewed");
+  window.localStorage.setItem(key(), "null");
+  card.handleStorage({ key: null });
+  expect(card.render().props.className).toBe("case-report-card");
+  saveCaseReviewStatus(key(), "signedOut", true);
+  card.restoreStatus();
+  expect(checkbox(card).props.checked).toBe(true);
+  card.componentWillUnmount();
+  expect(userAuthRepository.emitter.off).toHaveBeenCalledWith("userChanged", card.restoreStatus);
+  expect(window.removeEventListener).toHaveBeenCalledWith("storage", card.handleStorage);
+  expect(window.removeEventListener).toHaveBeenCalledWith("focus", card.restoreStatus);
+});
+
+it("disables invalid identities, refuses stale user writes, and warns if persistence fails", () => {
+  const invalid = createCard({ record: { pair: "display-only" } });
+  expect(checkbox(invalid).props.disabled).toBe(true);
+  toggle(invalid, true);
+  expect(window.localStorage.setItem).not.toHaveBeenCalled();
+  const card = createCard();
+  getCurrentUserId.mockReturnValue("bob");
+  toggle(card, true);
+  expect(window.localStorage.setItem).not.toHaveBeenCalled();
+  card.restoreStatus();
+  window.localStorage.setItem.mockImplementation(() => { throw new Error("full"); });
+  expect(() => toggle(card, true)).not.toThrow();
+  expect(message.warning).toHaveBeenCalledWith("Case status could not be saved in this browser.");
+  expect(card.props.onClick).not.toHaveBeenCalled();
+});
+
+it("uses event-row dimming colors without whole-card opacity or dimmed checkbox controls", () => {
+  const styles = fs.readFileSync(path.join(__dirname, "../../containers/listView/index.style.js"), "utf8");
+  const viewedRules = Array.from(styles.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+    .filter(rule => rule[1].includes("case-report-card-viewed"));
+  expect(viewedRules.length).toBeGreaterThan(0);
+  expect(viewedRules.some(rule => rule[2].includes("background: #f5f5f5"))).toBe(true);
+  for (const [, selector, declarations] of viewedRules) {
+    expect(declarations).toContain("color: #595959");
+    expect(declarations).not.toContain("opacity");
+    expect(selector).not.toContain(".ant-checkbox");
+    expect(selector).not.toContain(".ant-btn-link");
+  }
+});

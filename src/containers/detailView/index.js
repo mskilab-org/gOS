@@ -13,6 +13,13 @@ import SageQcTab from "../../tabs/sageQcTab";
 import BinQCTab from "../../tabs/binQCTab";
 import SignaturesTab from "../../tabs/signaturesTab";
 import settingsActions from "../../redux/settings/actions";
+import { getSourceCaseIdentity } from "../../helpers/browseScope";
+import { getCurrentUserId, userAuthRepository } from "../../helpers/userAuth";
+import {
+  getCaseReviewStorageKey,
+  readCaseReviewStatus,
+  saveCaseReviewStatus,
+} from "../../helpers/caseReviewStatus";
 import {
   firstEnabledDetailTab,
   getDetailTabAvailability,
@@ -23,6 +30,8 @@ const { updateTab, updateDomains, updateCaseReport } = settingsActions;
 export class DetailView extends Component {
   componentDidMount() {
     this.redirectDisabledTab();
+    userAuthRepository.emitter.on("userChanged", this.markCaseViewed);
+    this.markCaseViewed();
   }
 
   componentDidUpdate(prevProps) {
@@ -32,7 +41,22 @@ export class DetailView extends Component {
     ) {
       this.redirectDisabledTab();
     }
+    this.markCaseViewed();
   }
+
+  componentWillUnmount() {
+    userAuthRepository.emitter.off("userChanged", this.markCaseViewed);
+  }
+
+  markCaseViewed = () => {
+    const { loading, error, pair, metadata, datasetId, report } = this.props;
+    const identity = getSourceCaseIdentity(metadata);
+    // Only count a rendered, loaded case, never a pending or stale selection.
+    if (loading || error || !pair || !identity ||
+      identity.datasetId !== `${datasetId}` || identity.caseReportId !== `${report}`) return;
+    const key = getCaseReviewStorageKey({ ...identity, userId: getCurrentUserId() });
+    if (!readCaseReviewStatus(key).viewed) saveCaseReviewStatus(key, "viewed", true);
+  };
 
   redirectDisabledTab = () => {
     const { tab, tabAvailability, updateTab } = this.props;
@@ -115,6 +139,10 @@ const mapDispatchToProps = (dispatch) => ({
 const mapStateToProps = (state) => ({
   canReturnToResults: (state.CaseReports.reports || []).length > 0,
   loading: state.CaseReport.loading,
+  error: state.CaseReport.error,
+  metadata: state.CaseReport.metadata,
+  datasetId: state.Settings.dataset?.id,
+  report: state.Settings.report,
   pair: state.CaseReport.metadata?.pair,
   tab: state.Settings.tab,
   chromoBins: state.Settings.chromoBins,

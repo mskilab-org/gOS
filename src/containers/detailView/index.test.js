@@ -26,8 +26,15 @@ jest.mock("../../tabs/sageQcTab", () => "SageQcTab");
 jest.mock("../../tabs/binQCTab", () => "BinQCTab");
 jest.mock("../../tabs/signaturesTab", () => "SignaturesTab");
 jest.mock("./index.style", () => "Wrapper");
+jest.mock("../../helpers/field", () => class Field {});
+jest.mock("../../helpers/userAuth", () => ({
+  getCurrentUserId: jest.fn(() => "alice"),
+  userAuthRepository: { emitter: { on: jest.fn(), off: jest.fn() } },
+}));
 
 import { DetailView } from "./index";
+import { getCurrentUserId, userAuthRepository } from "../../helpers/userAuth";
+import { getCaseReviewStorageKey, readCaseReviewStatus, saveCaseReviewStatus } from "../../helpers/caseReviewStatus";
 
 const availability = (overrides = {}) => ({
   0: true,
@@ -43,6 +50,10 @@ const availability = (overrides = {}) => ({
 const props = (overrides = {}) => ({
   t: (key) => key,
   loading: false,
+  error: null,
+  metadata: { pair: "PAIR-1", datasetId: "dataset-a", caseReportId: "case-1" },
+  datasetId: "dataset-a",
+  report: "case-1",
   pair: "PAIR-1",
   tab: "1",
   tabAvailability: availability(),
@@ -92,5 +103,106 @@ describe("DetailView disabled tabs", () => {
     expect(tabs.props.items.find(({ key }) => key === "2").disabled).toBe(true);
     expect(tabs.props.items.find(({ key }) => key === "5").disabled).toBe(true);
     expect(tabs.props.items.find(({ key }) => key === "1").disabled).toBe(false);
+  });
+});
+
+describe("DetailView viewed cases", () => {
+  const key = (datasetId = "dataset-a", caseReportId = "case-1", userId = "alice") =>
+    getCaseReviewStorageKey({ datasetId, caseReportId, userId });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    getCurrentUserId.mockReturnValue("alice");
+    const items = new Map();
+    global.window = { localStorage: {
+      getItem: jest.fn(key => items.get(key) ?? null),
+      setItem: jest.fn((key, value) => items.set(key, value)),
+    } };
+  });
+  afterEach(() => { delete global.window; });
+
+  it("marks a loaded direct entry viewed using its source identity, not the displayed pair", () => {
+    const detailView = new DetailView(props());
+    detailView.componentDidMount();
+    expect(readCaseReviewStatus(key())).toEqual({ viewed: true, signedOut: false });
+    expect(readCaseReviewStatus(key("dataset-a", "PAIR-1")).viewed).toBe(false);
+    expect(readCaseReviewStatus(key("dataset-b")).viewed).toBe(false);
+    expect(detailView.render()).not.toBeNull();
+  });
+
+  it("waits for the actual loaded case instead of marking pending, failed or stale selections", () => {
+    for (const overrides of [
+      { loading: true }, { error: new Error("failed") }, { pair: null },
+      { metadata: {} }, { report: null }, { report: "case-2" },
+      { datasetId: "dataset-b" }, { datasetId: null },
+    ]) {
+      const detailView = new DetailView(props(overrides));
+      detailView.componentDidMount();
+      detailView.componentWillUnmount();
+    }
+    expect(window.localStorage.setItem).not.toHaveBeenCalled();
+
+    const detailView = new DetailView(props({ loading: true }));
+    detailView.componentDidMount();
+    const previous = detailView.props;
+    detailView.props = props();
+    detailView.componentDidUpdate(previous);
+    expect(readCaseReviewStatus(key()).viewed).toBe(true);
+  });
+
+  it("tracks case and dataset switching within detail and never marks stale metadata", () => {
+    const detailView = new DetailView(props());
+    detailView.componentDidMount();
+    const previous = detailView.props;
+    detailView.props = { ...previous, report: "case-2" };
+    detailView.componentDidUpdate(previous);
+    expect(readCaseReviewStatus(key("dataset-a", "case-2")).viewed).toBe(false);
+    const pending = detailView.props;
+    detailView.props = { ...pending, metadata: { ...pending.metadata, caseReportId: "case-2" } };
+    detailView.componentDidUpdate(pending);
+    expect(readCaseReviewStatus(key("dataset-a", "case-2")).viewed).toBe(true);
+
+    const loaded = detailView.props;
+    detailView.props = { ...loaded, datasetId: "dataset-b" };
+    detailView.componentDidUpdate(loaded);
+    expect(readCaseReviewStatus(key("dataset-b", "case-2")).viewed).toBe(false);
+    const switching = detailView.props;
+    detailView.props = { ...switching, metadata: { ...switching.metadata, datasetId: "dataset-b" } };
+    detailView.componentDidUpdate(switching);
+    expect(readCaseReviewStatus(key("dataset-b", "case-2")).viewed).toBe(true);
+    expect(readCaseReviewStatus(key("dataset-b", "case-1")).viewed).toBe(false);
+  });
+
+  it("preserves signed out across actual entry, repeat renders and a detail reload", () => {
+    saveCaseReviewStatus(key(), "signedOut", true);
+    const detailView = new DetailView(props());
+    detailView.componentDidMount();
+    expect(readCaseReviewStatus(key())).toEqual({ viewed: true, signedOut: true });
+    window.localStorage.setItem.mockClear();
+    detailView.componentDidUpdate(detailView.props);
+    detailView.componentWillUnmount();
+    new DetailView(props()).componentDidMount();
+    expect(window.localStorage.setItem).not.toHaveBeenCalled();
+    expect(readCaseReviewStatus(key())).toEqual({ viewed: true, signedOut: true });
+    expect(userAuthRepository.emitter.off).toHaveBeenCalledWith("userChanged", detailView.markCaseViewed);
+  });
+
+  it("uses the current local user when they change during a visit", () => {
+    const detailView = new DetailView(props());
+    detailView.componentDidMount();
+    const onUserChanged = userAuthRepository.emitter.on.mock.calls[0][1];
+    getCurrentUserId.mockReturnValue("bob");
+    onUserChanged({ userId: "bob" });
+    expect(readCaseReviewStatus(key("dataset-a", "case-1", "bob")).viewed).toBe(true);
+    getCurrentUserId.mockReturnValue(null);
+    onUserChanged(null);
+    expect(readCaseReviewStatus(key("dataset-a", "case-1", null)).viewed).toBe(true);
+  });
+
+  it("does not break case entry when local persistence is unavailable", () => {
+    window.localStorage.setItem.mockImplementation(() => { throw new Error("full"); });
+    const detailView = new DetailView(props());
+    expect(() => detailView.componentDidMount()).not.toThrow();
+    expect(detailView.render()).not.toBeNull();
   });
 });
