@@ -179,6 +179,9 @@ function renderFinding(finding) {
   return `<article class="finding-interpretation">${heading}${breakpoint}${comments}</article>`;
 }
 
+const REQUIRED_TIERS = ["1", "2"];
+const NO_TIER_FINDINGS_TEXT = "None identified.";
+
 function buildTierInterpretations(report) {
   const alterations = Array.isArray(report?.alterations) ? report.alterations : [];
   const tiers = ["1", "2", "3"];
@@ -186,7 +189,11 @@ function buildTierInterpretations(report) {
   return tiers
     .map((tier) => {
       const findings = alterations.filter((finding) => String(finding.tier) === tier);
-      if (!findings.length) return "";
+      if (!findings.length) {
+        return REQUIRED_TIERS.includes(tier)
+          ? `<section class="tier-section"><p><strong>Tier ${tier}:</strong> ${NO_TIER_FINDINGS_TEXT}</p></section>`
+          : "";
+      }
       return `<section class="tier-section"><h3>Tier ${tier}:</h3>${findings
         .map(renderFinding)
         .join("")}</section>`;
@@ -344,6 +351,7 @@ function getInlineCss() {
     .qc-failure-results h3 { margin: 0 0 0.26in; }
     .qc-failure-results p { margin: 0; }
     .tier-section { margin: 0 0 0.28in; }
+    .tier-section > p { margin: 0; }
     .finding-interpretation { margin: 0 0 0.24in; }
     .finding-interpretation p {
       margin: 0;

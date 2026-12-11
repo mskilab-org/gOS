@@ -261,6 +261,9 @@ function buildFindingModel(finding) {
   return { lines };
 }
 
+const REQUIRED_TIERS = ["1", "2"];
+const NO_TIER_FINDINGS_TEXT = "None identified.";
+
 function buildTierSections(report) {
   const alterations = Array.isArray(report?.alterations)
     ? report.alterations
@@ -273,7 +276,10 @@ function buildTierSections(report) {
         .filter((finding) => String(finding.tier) === tier)
         .map(buildFindingModel),
     }))
-    .filter(({ findings }) => findings.length > 0);
+    .filter(
+      ({ tier, findings }) =>
+        findings.length > 0 || REQUIRED_TIERS.includes(tier),
+    );
 }
 
 function buildMyeloSeqDocxModel(report) {
@@ -516,6 +522,14 @@ function createDocumentChildren(model) {
         );
       });
       model.tierSections.forEach(({ tier, findings }) => {
+        if (!findings.length) {
+          children.push(
+            createLabeledParagraph(`Tier ${tier}`, NO_TIER_FINDINGS_TEXT, {
+              spacing: { after: 346, line: 307 },
+            }),
+          );
+          return;
+        }
         children.push(
           createParagraph(`Tier ${tier}:`, {
             keepNext: true,

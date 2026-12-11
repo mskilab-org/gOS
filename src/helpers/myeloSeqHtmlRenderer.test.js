@@ -315,6 +315,11 @@ describe("MyeloSeqHtmlRenderer", () => {
     expect(result.html).toContain("<strong>The following fusions were detected in the tumor:</strong> None.");
     expect(result.html).not.toContain("variants</strong> None.");
     expect(result.html).toContain("<h3>Tier 2:</h3>");
+    expect(result.html).toContain(
+      '<section class="tier-section"><p><strong>Tier 1:</strong> None identified.</p></section><section class="tier-section"><h3>Tier 2:</h3>',
+    );
+    expect(result.html.match(/None identified\./g)).toHaveLength(1);
+    expect(result.html).not.toContain("Tier 3:");
     expect(result.html).toContain("<strong>Specimen Type:</strong> NA");
     expect(result.html).toContain("<strong>Clinical History:</strong> NA");
     expect(result.html).not.toContain("N/A");
@@ -337,6 +342,9 @@ describe("MyeloSeqHtmlRenderer", () => {
 
     expect(result.html).toContain("DNA Sequencing results");
     expect(result.html).toContain("<h3>Tier 3:</h3>");
+    expect(result.html).toContain(
+      '<p><strong>Tier 1:</strong> None identified.</p></section><section class="tier-section"><p><strong>Tier 2:</strong> None identified.</p></section><section class="tier-section"><h3>Tier 3:</h3>',
+    );
     expect(result.html).toContain("<strong>Variant:</strong> TET2, p.Q548*");
     expect(result.html).toContain('<td class="gene-cell gene-symbol-cell">TET2</td><td>p.Q548*</td><td>3</td>');
     expect(result.html).not.toContain("<strong>Comments:</strong>");

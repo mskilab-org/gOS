@@ -287,7 +287,10 @@ describe("MyeloSeqDocxRenderer model", () => {
       "Coding (non-synonymous) variants",
       "The following fusions were detected in the tumor:",
     ]);
-    expect(model.tierSections).toEqual([]);
+    expect(model.tierSections).toEqual([
+      { tier: "1", findings: [] },
+      { tier: "2", findings: [] },
+    ]);
     expect(JSON.stringify(model)).not.toContain("Allowed disease");
     expect(JSON.stringify(model)).not.toContain("SCHEMA-OMITTED");
   });
@@ -332,6 +335,8 @@ describe("MyeloSeqDocxRenderer model", () => {
     const model = buildMyeloSeqDocxModel(input);
 
     expect(model.tierSections).toEqual([
+      { tier: "1", findings: [] },
+      { tier: "2", findings: [] },
       {
         tier: "3",
         findings: [
@@ -348,6 +353,9 @@ describe("MyeloSeqDocxRenderer model", () => {
     const { documentXml } = await unpackDocumentXml(blob);
     expect(documentXml).toContain("TET2, p.Q548*");
     expect(documentXml).toContain("Tier 3:");
+    expect(documentXml).toMatch(/Tier 1:<\/w:t>.*?<w:t[^>]*> None identified\.<\/w:t>/);
+    expect(documentXml).toMatch(/Tier 2:<\/w:t>.*?<w:t[^>]*> None identified\.<\/w:t>/);
+    expect(documentXml.match(/None identified\./g)).toHaveLength(2);
     expect(documentXml).toContain("Tier 3 - variants with likely benign or unknown clinical significance.");
     expect(documentXml).not.toContain("Comments:");
     expect(documentXml).not.toContain("Selected Tier 3 interpretation");
@@ -440,7 +448,7 @@ describe("MyeloSeqDocxRenderer model", () => {
       ],
     });
 
-    expect(model.tierSections[0].findings[0].lines).toEqual([
+    expect(model.tierSections[1].findings[0].lines).toEqual([
       { label: "Comments", value: "Summary only" },
     ]);
   });
