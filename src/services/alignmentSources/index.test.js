@@ -2,7 +2,10 @@
 
 import axios from "axios";
 import { getAlignmentSource } from "./index";
-import { GDC_TOKEN_STORAGE_KEY } from "./GdcSliceAlignmentSource";
+import {
+  GDC_TOKEN_STORAGE_KEY,
+  isPlausibleGdcToken,
+} from "./GdcSliceAlignmentSource";
 import { repositoryFactory, registerRepository } from "../repositories";
 
 jest.mock("axios");
@@ -21,6 +24,7 @@ describe("alignment sources", () => {
       sessionStorage: {
         getItem: (key) => (store.has(key) ? store.get(key) : null),
         setItem: (key, value) => store.set(key, value),
+        removeItem: (key) => store.delete(key),
       },
     };
     axios.isCancel = () => false;
@@ -47,6 +51,7 @@ describe("alignment sources", () => {
       normalRna: false,
     });
     expect(resolved.genome).toBe("hg38");
+    expect(resolved.auth).toEqual({ type: "gdc-token", required: true, present: false });
     expect(resolved.trackOptions.tumor).toEqual({
       url: `http://proxy/htsget/reads/${TUMOR_ID}`,
       indexURL: undefined,
@@ -65,6 +70,25 @@ describe("alignment sources", () => {
     });
     const resolved = await getAlignmentSource(dataset).resolve({ dataset, id: "c1" });
     expect(resolved.trackOptions.tumor.headers).toEqual({ "X-Auth-Token": "tok" });
+    expect(resolved.auth.present).toBe(true);
+  });
+});
+
+describe("GDC token helpers", () => {
+  it("accepts token-shaped strings and rejects fragments or pasted prose", () => {
+    expect(isPlausibleGdcToken("a".repeat(500))).toBe(true);
+    expect(isPlausibleGdcToken("short")).toBe(false);
+    expect(isPlausibleGdcToken("my token is " + "a".repeat(500))).toBe(false);
+  });
+
+  it("does not require a token when the dataset says the proxy supplies one", async () => {
+    axios.get.mockResolvedValue({ status: 200, headers: {}, data: {} });
+    const local = {
+      ...dataset,
+      alignmentSource: { ...dataset.alignmentSource, tokenRequired: false },
+    };
+    const resolved = await getAlignmentSource(local).resolve({ dataset: local, id: "c1" });
+    expect(resolved.auth.required).toBe(false);
   });
 });
 

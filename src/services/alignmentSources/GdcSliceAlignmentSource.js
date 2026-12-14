@@ -23,20 +23,40 @@ const DEFAULT_MANIFEST_FILENAME = "alignments.json";
 const DEFAULT_VISIBILITY_WINDOW = 5000;
 const GDC_FILE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
+// GDC tokens are long strings with no whitespace.
+export function isPlausibleGdcToken(token) {
+  return typeof token === "string" && /^[A-Za-z0-9._\-]{100,4000}$/.test(token);
+}
+
+export function getGdcToken() {
+  try {
+    return window.sessionStorage.getItem(GDC_TOKEN_STORAGE_KEY) || null;
+  } catch (err) {
+    return null;
+  }
+}
+
+export function setGdcToken(token) {
+  window.sessionStorage.setItem(GDC_TOKEN_STORAGE_KEY, token);
+}
+
+export function clearGdcToken() {
+  window.sessionStorage.removeItem(GDC_TOKEN_STORAGE_KEY);
+}
+
 export class GdcSliceAlignmentSource {
   constructor(config = {}) {
     this.endpoint = String(config.endpoint || "").replace(/\/+$/, "");
     this.manifestFilename = config.manifestFilename || DEFAULT_MANIFEST_FILENAME;
     this.visibilityWindow = config.visibilityWindow || DEFAULT_VISIBILITY_WINDOW;
+    // A local development proxy may supply its own token; everywhere else the
+    // visitor must provide theirs.
+    this.tokenRequired = config.tokenRequired !== false;
   }
 
   // The visitor's own GDC token, kept for the browser session only.
   getToken() {
-    try {
-      return window.sessionStorage.getItem(GDC_TOKEN_STORAGE_KEY) || null;
-    } catch (err) {
-      return null;
-    }
+    return getGdcToken();
   }
 
   async loadManifest({ dataset, id, cancelToken }) {
@@ -79,6 +99,15 @@ export class GdcSliceAlignmentSource {
         trackOptions[role] = this.buildTrackOptions(fileId);
       }
     });
-    return { present, trackOptions, genome: dataset.reference || null };
+    return {
+      present,
+      trackOptions,
+      genome: dataset.reference || null,
+      auth: {
+        type: "gdc-token",
+        required: this.tokenRequired,
+        present: !!this.getToken(),
+      },
+    };
   }
 }

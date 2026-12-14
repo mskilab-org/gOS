@@ -46,6 +46,7 @@ function* fetchData(action) {
           missingFiles: [],
           trackOptions: resolved.trackOptions,
           genome: resolved.genome,
+          auth: resolved.auth,
         });
       } else {
         yield put({

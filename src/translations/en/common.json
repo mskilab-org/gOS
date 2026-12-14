@@ -791,6 +791,17 @@
         }
       }
     },
+    "gdc-token-prompt": {
+      "title": "A GDC token is needed to view reads",
+      "description": "Reads for this dataset are controlled-access and are fetched from the NCI Genomic Data Commons with your own token. Log in to the GDC portal, open your username menu and choose Download Token.",
+      "portal-link": "Open the GDC portal",
+      "placeholder": "Paste your GDC token",
+      "submit": "Use token",
+      "load-file": "Load token file",
+      "invalid": "That does not look like a GDC token. Paste the full contents of the downloaded token file.",
+      "privacy": "The token is kept in this browser tab only and is cleared when the tab closes. It is sent only when requesting reads.",
+      "forget": "Forget GDC token"
+    },
     "igv-panel": {
       "title": "IGV Browser",
       "error": {

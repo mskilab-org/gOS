@@ -19,6 +19,7 @@ const initState = {
   missingFiles: [],
   trackOptions: {},
   genome: null,
+  auth: null,
   error: null,
   missing: false,
 };
@@ -43,6 +44,7 @@ export default function appReducer(state = initState, action) {
         missingFiles: action.missingFiles,
         trackOptions: action.trackOptions || {},
         genome: action.genome || null,
+        auth: action.auth || null,
         loading: false,
         missing: false,
       };
@@ -64,6 +66,7 @@ export default function appReducer(state = initState, action) {
         missingFiles: [],
         trackOptions: {},
         genome: null,
+        auth: null,
         loading: false,
         error: null,
         missing: true,

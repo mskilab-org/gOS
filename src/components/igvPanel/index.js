@@ -19,7 +19,13 @@ import * as htmlToImage from "html-to-image";
 import logo from "../../assets/images/igv-logo.png";
 import Wrapper from "./index.style";
 import IgvPlot from "../igvPlot";
+import GdcTokenPrompt from "../gdcTokenPrompt";
 import settingsActions from "../../redux/settings/actions";
+import igvActions from "../../redux/igv/actions";
+import {
+  setGdcToken,
+  clearGdcToken,
+} from "../../services/alignmentSources/GdcSliceAlignmentSource";
 
 const { updateDomains } = settingsActions;
 
@@ -58,6 +64,16 @@ export class IgvPanel extends Component {
     }
   };
 
+  handleTokenSubmit = (token) => {
+    setGdcToken(token);
+    this.props.fetchIGVData();
+  };
+
+  handleTokenForget = () => {
+    clearGdcToken();
+    this.props.fetchIGVData();
+  };
+
   toggleVisibility = (visible) => {
     this.setState({ visible });
   };
@@ -83,6 +99,7 @@ export class IgvPanel extends Component {
       format,
       trackOptions,
       genome,
+      auth,
       inViewport,
       error,
       domains,
@@ -91,6 +108,7 @@ export class IgvPanel extends Component {
       id,
     } = this.props;
     const { visible } = this.state;
+    const tokenNeeded = !!auth?.required && !auth.present;
     let urlTumor = `${dataset.dataPath}${id}/${filenameTumor}`;
     let indexTumorURL = `${dataset.dataPath}${id}/${filenameTumorIndex}`;
     let urlNormal = `${dataset.dataPath}${id}/${filenameNormal}`;
@@ -161,6 +179,11 @@ export class IgvPanel extends Component {
                     onClick={() => this.toggleVisibility(!visible)}
                   />
                 </Tooltip>
+                {auth?.present && (
+                  <Button type="link" size="small" onClick={this.handleTokenForget}>
+                    {t("components.gdc-token-prompt.forget")}
+                  </Button>
+                )}
                 <Tooltip title={t("components.download-as-png-tooltip")}>
                   <Button
                     type="default"
@@ -179,7 +202,10 @@ export class IgvPanel extends Component {
                 className="ant-wrapper"
                 ref={(elem) => (this.container = elem)}
               >
-                {(inViewport) && (
+                {tokenNeeded && (
+                  <GdcTokenPrompt onSubmit={this.handleTokenSubmit} />
+                )}
+                {inViewport && !tokenNeeded && (
                   <Row gutter={[margins.gap, 0]}>
                     {domains.map((domain, index) => (
                       <Col
@@ -230,6 +256,7 @@ IgvPanel.defaultProps = {
 };
 const mapDispatchToProps = (dispatch) => ({
   updateDomains: (domains) => dispatch(updateDomains(domains)),
+  fetchIGVData: () => dispatch(igvActions.fetchIGVData()),
 });
 const mapStateToProps = (state) => ({
   domains: state.Settings.domains,
