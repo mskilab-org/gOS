@@ -603,6 +603,8 @@ export class TracksModal extends Component {
                 filenameNormalPresent: igv.filenameNormalPresent,
                 filenameTumorRnaPresent: igv.filenameTumorRnaPresent,
                 filenameNormalRnaPresent: igv.filenameNormalRnaPresent,
+                trackOptions: igv.trackOptions,
+                genome: igv.genome,
                 filenameTumor: igv.filenameTumor,
                 filenameTumorIndex: igv.filenameTumorIndex,
                 filenameNormal: igv.filenameNormal,

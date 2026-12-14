@@ -17,6 +17,8 @@ const initState = {
   filenameTumorRnaPresent: null,
   filenameNormalRnaPresent: null,
   missingFiles: [],
+  trackOptions: {},
+  genome: null,
   error: null,
   missing: false,
 };
@@ -39,6 +41,8 @@ export default function appReducer(state = initState, action) {
         filenameTumorRnaPresent: action.filenameTumorRnaPresent,
         filenameNormalRnaPresent: action.filenameNormalRnaPresent,
         missingFiles: action.missingFiles,
+        trackOptions: action.trackOptions || {},
+        genome: action.genome || null,
         loading: false,
         missing: false,
       };
@@ -58,6 +62,8 @@ export default function appReducer(state = initState, action) {
         filenameTumorRnaPresent: false,
         filenameNormalRnaPresent: false,
         missingFiles: [],
+        trackOptions: {},
+        genome: null,
         loading: false,
         error: null,
         missing: true,

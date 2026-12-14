@@ -16,11 +16,26 @@ export const REPOSITORY_TYPES = {
 class RepositoryFactory {
   constructor() {
     this._instances = new Map();
+    this._creators = new Map();
     this._activeType = REPOSITORY_TYPES.INDEXED_DB;
   }
 
+  /**
+   * Register a storage backend. A backend module calls this with its own type
+   * name and a function that builds the repository from a config object, so
+   * backends can be added or replaced without editing this factory.
+   */
+  register(type, creator) {
+    this._creators.set(String(type).toLowerCase(), creator);
+    this.clearInstances();
+  }
+
+  isRegistered(type) {
+    return this._creators.has(String(type).toLowerCase());
+  }
+
   setActiveType(type) {
-    if (!Object.values(REPOSITORY_TYPES).includes(type)) {
+    if (!this.isRegistered(type)) {
       throw new Error(`Invalid repository type: ${type}`);
     }
     this._activeType = type;
@@ -34,35 +49,20 @@ class RepositoryFactory {
     if (!auditLoggingRepo) return null;
     
     const repoString = String(auditLoggingRepo).toLowerCase();
-    switch (repoString) {
-      case 'dynamodb':
-        return REPOSITORY_TYPES.DYNAMODB;
-      case 'indexeddb':
-        return REPOSITORY_TYPES.INDEXED_DB;
-      case 'remote':
-        return REPOSITORY_TYPES.REMOTE;
-      default:
-        console.warn(`Unknown auditLoggingRepo value: ${auditLoggingRepo}, defaulting to IndexedDB`);
-        return REPOSITORY_TYPES.INDEXED_DB;
-    }
+    if (this.isRegistered(repoString)) return repoString;
+
+    console.warn(`Unknown auditLoggingRepo value: ${auditLoggingRepo}, defaulting to IndexedDB`);
+    return REPOSITORY_TYPES.INDEXED_DB;
   }
 
   create(type = null, config = {}) {
     const repoType = type || this._activeType;
 
-    switch (repoType) {
-      case REPOSITORY_TYPES.INDEXED_DB:
-        return new IndexedDBRepository();
-
-      case REPOSITORY_TYPES.REMOTE:
-        return new RemoteRepository(config);
-
-      case REPOSITORY_TYPES.DYNAMODB:
-        return new DynamoDBRepository(config);
-
-      default:
-        throw new Error(`Unknown repository type: ${repoType}`);
+    const creator = this._creators.get(String(repoType).toLowerCase());
+    if (!creator) {
+      throw new Error(`Unknown repository type: ${repoType}`);
     }
+    return creator(config);
   }
 
   getInstance(type = null, config = {}) {
@@ -94,6 +94,23 @@ class RepositoryFactory {
 }
 
 export const repositoryFactory = new RepositoryFactory();
+
+repositoryFactory.register(
+  REPOSITORY_TYPES.INDEXED_DB,
+  () => new IndexedDBRepository()
+);
+repositoryFactory.register(
+  REPOSITORY_TYPES.REMOTE,
+  (config) => new RemoteRepository(config)
+);
+repositoryFactory.register(
+  REPOSITORY_TYPES.DYNAMODB,
+  (config) => new DynamoDBRepository(config)
+);
+
+export function registerRepository(type, creator) {
+  repositoryFactory.register(type, creator);
+}
 
 export function getRepository(type = null, config = {}) {
   return repositoryFactory.getInstance(type, config);

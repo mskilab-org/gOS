@@ -10,6 +10,7 @@ export { UserAuthRepository } from "./UserAuthRepository";
 export { LocalStorageUserAuthRepository } from "./LocalStorageUserAuthRepository";
 export {
   repositoryFactory,
+  registerRepository,
   getRepository,
   getActiveRepository,
   REPOSITORY_TYPES,

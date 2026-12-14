@@ -48,6 +48,8 @@ export class IgvPlot extends Component {
       filenameTumorRnaPresent,
       filenameNormalRnaPresent,
       format,
+      trackOptions = {},
+      genome,
     } = this.props;
     let locus = domainToLoci(chromoBins, domain);
     const { chr, position } = parseCenterFromLocus(locus);
@@ -62,6 +64,7 @@ export class IgvPlot extends Component {
         type: "alignment",
         colorBy: "strand",
         sort: [{ chr, position, option: "BASE", direction: "ASC" }],
+        ...trackOptions.tumor,
       });
     }
     if (filenameNormalPresent) {
@@ -74,6 +77,7 @@ export class IgvPlot extends Component {
         type: "alignment",
         colorBy: "strand",
         sort: [{ chr, position, option: "BASE", direction: "ASC" }],
+        ...trackOptions.normal,
       });
     }
     if (filenameTumorRnaPresent) {
@@ -86,6 +90,7 @@ export class IgvPlot extends Component {
         type: "alignment",
         colorBy: "strand",
         sort: [{ chr, position, option: "BASE", direction: "ASC" }],
+        ...trackOptions.tumorRna,
       });
     }
     if (filenameNormalRnaPresent) {
@@ -98,10 +103,11 @@ export class IgvPlot extends Component {
         type: "alignment",
         colorBy: "strand",
         sort: [{ chr, position, option: "BASE", direction: "ASC" }],
+        ...trackOptions.normalRna,
       });
     }
     const igvOptions = {
-      genome: "hg19",
+      genome: genome || "hg19",
       genomeList,
       loadDefaultGenomes: false,
       locus,

@@ -1,0 +1,84 @@
+/**
+ * Alignment source that reads GDC-hosted BAMs through a slicing proxy.
+ *
+ * Nothing is hosted with the dataset except a small per-case manifest
+ * (alignments.json) naming the GDC file id for each track:
+ *   { "tumor": { "gdcFileId": "<uuid>" }, "normal": { "gdcFileId": "<uuid>" } }
+ *
+ * The proxy speaks htsget, which igv.js supports natively, and enforces the
+ * region-size and download-size limits. The visibility window set here keeps
+ * igv.js from asking for more than the proxy will serve.
+ */
+
+import axios from "axios";
+import {
+  isMissingDataError,
+  isMissingDataResponse,
+} from "../../helpers/dataAvailability";
+
+export const GDC_TOKEN_STORAGE_KEY = "gos.gdcToken";
+export const ALIGNMENT_ROLES = ["tumor", "normal", "tumorRna", "normalRna"];
+
+const DEFAULT_MANIFEST_FILENAME = "alignments.json";
+const DEFAULT_VISIBILITY_WINDOW = 5000;
+const GDC_FILE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export class GdcSliceAlignmentSource {
+  constructor(config = {}) {
+    this.endpoint = String(config.endpoint || "").replace(/\/+$/, "");
+    this.manifestFilename = config.manifestFilename || DEFAULT_MANIFEST_FILENAME;
+    this.visibilityWindow = config.visibilityWindow || DEFAULT_VISIBILITY_WINDOW;
+  }
+
+  // The visitor's own GDC token, kept for the browser session only.
+  getToken() {
+    try {
+      return window.sessionStorage.getItem(GDC_TOKEN_STORAGE_KEY) || null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  async loadManifest({ dataset, id, cancelToken }) {
+    try {
+      const response = await axios.get(
+        `${dataset.dataPath}${id}/${this.manifestFilename}`,
+        { cancelToken }
+      );
+      if (isMissingDataResponse(response)) return {};
+      return response.data && typeof response.data === "object"
+        ? response.data
+        : {};
+    } catch (err) {
+      if (axios.isCancel(err)) throw err;
+      if (isMissingDataError(err)) return {};
+      throw err;
+    }
+  }
+
+  buildTrackOptions(fileId) {
+    const token = this.getToken();
+    return {
+      url: `${this.endpoint}/htsget/reads/${fileId}`,
+      indexURL: undefined,
+      sourceType: "htsget",
+      format: "bam",
+      visibilityWindow: this.visibilityWindow,
+      ...(token ? { headers: { "X-Auth-Token": token } } : {}),
+    };
+  }
+
+  async resolve({ dataset, id, cancelToken }) {
+    const manifest = await this.loadManifest({ dataset, id, cancelToken });
+    const present = {};
+    const trackOptions = {};
+    ALIGNMENT_ROLES.forEach((role) => {
+      const fileId = manifest[role]?.gdcFileId;
+      present[role] = !!this.endpoint && GDC_FILE_ID.test(fileId || "");
+      if (present[role]) {
+        trackOptions[role] = this.buildTrackOptions(fileId);
+      }
+    });
+    return { present, trackOptions, genome: dataset.reference || null };
+  }
+}

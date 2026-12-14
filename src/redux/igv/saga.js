@@ -7,6 +7,7 @@ import {
   isMissingDataError,
   isMissingDataResponse,
 } from "../../helpers/dataAvailability";
+import { getAlignmentSource } from "../../services/alignmentSources";
 
 function* fetchData(action) {
   const currentState = yield select(getCurrentState);
@@ -26,6 +27,35 @@ function* fetchData(action) {
   try {
     const genomeListResponse = yield call(axios.get, "igvGenomes.json");
     const genomeList = genomeListResponse.data;
+
+    const alignmentSource = getAlignmentSource(dataset);
+    if (alignmentSource) {
+      const resolved = yield call([alignmentSource, "resolve"], {
+        dataset,
+        id,
+        cancelToken: getCancelToken(),
+      });
+      if (Object.values(resolved.present).some(Boolean)) {
+        yield put({
+          type: actions.FETCH_IGV_DATA_SUCCESS,
+          genomeList,
+          filenameTumorPresent: !!resolved.present.tumor,
+          filenameNormalPresent: !!resolved.present.normal,
+          filenameTumorRnaPresent: !!resolved.present.tumorRna,
+          filenameNormalRnaPresent: !!resolved.present.normalRna,
+          missingFiles: [],
+          trackOptions: resolved.trackOptions,
+          genome: resolved.genome,
+        });
+      } else {
+        yield put({
+          type: actions.FETCH_IGV_DATA_MISSING,
+          genomeList,
+          missing: true,
+        });
+      }
+      return;
+    }
 
     const checkFile = function* (file) {
       try {
