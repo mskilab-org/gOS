@@ -2,9 +2,12 @@ import React, { Component } from "react";
 import { withTranslation } from "react-i18next";
 import { connect } from "react-redux";
 import { Card, Spin, Empty, Tabs, Typography } from "antd";
+import axios from "axios";
 import { debounce } from "lodash";
 import AggregationsTable from "./aggregationsTable";
 import AggregationsVisualization from "../../components/aggregationsVisualization";
+import RecurrencePanel from "../../components/recurrencePanel";
+import { getRecurrenceUrl } from "../../components/recurrencePanel/helpers";
 import { loadPathways } from "../../helpers/geneAggregations";
 import { filterCaseReportRecords } from "../../helpers/caseReportsSearch";
 import { projectSourceRecordFields } from "../../helpers/browseScope";
@@ -18,6 +21,7 @@ class AggregationsPanel extends Component {
       activeTab:
         props.initialActiveTab === "visualization" ? "visualization" : "table",
       filteredRecords: [],
+      recurrenceAvailable: false,
       loading: false,
       pathwayMap: {},
     };
@@ -36,12 +40,41 @@ class AggregationsPanel extends Component {
     this.setState({ pathwayMap }, () => {
       this.applyFiltersAndCalculate();
     });
+    this.checkRecurrenceAvailability();
   }
+
+  // The recurrence view is optional: it is enabled only when the dataset's
+  // data folder actually holds a recurrence file.
+  checkRecurrenceAvailability = () => {
+    const url = getRecurrenceUrl(this.props.dataset);
+    this.recurrenceCheck = url;
+    const settle = (recurrenceAvailable) => {
+      if (this.recurrenceCheck !== url) return;
+      this.setState((state) => ({
+        recurrenceAvailable,
+        activeTab:
+          !recurrenceAvailable && state.activeTab === "recurrence"
+            ? "table"
+            : state.activeTab,
+      }));
+    };
+    if (!url) return settle(false);
+    return axios
+      .head(url)
+      .then((response) =>
+        // A single-page host may answer a missing file with the app's HTML page.
+        settle(!`${response.headers?.["content-type"] || ""}`.includes("text/html")),
+      )
+      .catch(() => settle(false));
+  };
 
   componentDidUpdate(prevProps) {
     if (prevProps.settingsData !== this.props.settingsData) {
       const pathwayMap = loadPathways(this.props.settingsData);
       this.setState({ pathwayMap });
+    }
+    if (prevProps.dataset?.dataPath !== this.props.dataset?.dataPath) {
+      this.checkRecurrenceAvailability();
     }
     if (
       prevProps.searchFilters !== this.props.searchFilters ||
@@ -56,6 +89,7 @@ class AggregationsPanel extends Component {
   }
 
   componentWillUnmount() {
+    this.recurrenceCheck = null;
     this.debouncedCalculate.cancel();
     if (
       this.focusFrame != null &&
@@ -183,6 +217,18 @@ class AggregationsPanel extends Component {
                   </div>
                 </div>
               ),
+            },
+            {
+              key: "recurrence",
+              label: t("containers.list-view.aggregations.recurrence_tab"),
+              disabled: !this.state.recurrenceAvailable,
+              children: this.state.recurrenceAvailable ? (
+                <RecurrencePanel
+                  dataset={dataset}
+                  records={filteredRecords}
+                  handleCardClick={this.props.handleCardClick}
+                />
+              ) : null,
             },
           ]}
         />
