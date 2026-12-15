@@ -74,6 +74,21 @@ it("puts an unlabeled checkbox before the case title, with an accessible name an
   expect(card.render().props.children).toEqual(card.props.children);
 });
 
+it("hides sign-out for a dataset that disables it and keeps the title and viewed state", () => {
+  saveCaseReviewStatus(key(), "signedOut", true);
+  saveCaseReviewStatus(key(), "viewed", true);
+  const card = createCard({ signOutEnabled: false });
+  const heading = card.render().props.title.props.children;
+  expect(heading).toEqual([null, "Case title"]);
+  expect(card.render().props.className).toContain("case-report-card-viewed");
+  expect(card.render().props).not.toHaveProperty("signOutEnabled");
+
+  const label = datasets => new CaseSignedOutLabel({ record, datasets, children: "signed out" }).render();
+  expect(label([{ id: "dataset-a", signOutEnabled: false }])).toBeNull();
+  expect(label([{ id: "dataset-b", signOutEnabled: false }, { id: "dataset-a" }])).not.toBeNull();
+  expect(label(undefined)).not.toBeNull();
+});
+
 it("toggles on and off independently of viewed status and persists across remount/reload", () => {
   const card = createCard();
   toggle(card, true);

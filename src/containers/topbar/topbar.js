@@ -259,7 +259,7 @@ export class Topbar extends Component {
                               "inferred_sex",
                             )}
                           </Space>
-                          <CaseSignedOutLabel record={report}>
+                          <CaseSignedOutLabel record={report} datasets={this.props.datasets}>
                             {t("containers.list-view.case-status.signed-out-label")}
                           </CaseSignedOutLabel>
                         </Flex>

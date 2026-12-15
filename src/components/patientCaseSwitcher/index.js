@@ -165,7 +165,7 @@ export class PatientCaseSwitcher extends Component {
                   aria-label={t("components.patient-case-switcher.current")}
                 />
               ) : null}
-              <CaseSignedOutLabel record={patientCase.identity}>
+              <CaseSignedOutLabel record={patientCase.identity} datasets={this.props.datasets}>
                 {t("containers.list-view.case-status.signed-out-label")}
               </CaseSignedOutLabel>
             </div>

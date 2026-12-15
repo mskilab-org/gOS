@@ -38,6 +38,7 @@ import {
   cascaderSearchFilter,
 } from "../../helpers/filters";
 import { normalizeSpecimenDateRangeFilter } from "../../helpers/specimenDate";
+import { isSignOutEnabled } from "../../helpers/caseReviewStatus";
 import Wrapper from "./index.style";
 import ContainerDimensions from "react-container-dimensions";
 import InterpretationsAvatar from "../../components/interpretationsAvatar";
@@ -1126,6 +1127,7 @@ export class ListView extends Component {
                               >
                                 <CaseReportCard
                                   record={d}
+                                  signOutEnabled={isSignOutEnabled(d, this.props.datasets)}
                                   className="case-report-card"
                                   styles={{
                                     body: {

@@ -1,7 +1,12 @@
 import React, { PureComponent } from "react";
 import { Typography } from "antd";
 import { getCurrentUserId, userAuthRepository } from "../../helpers/userAuth";
-import { caseReviewEvents, getCaseReviewStorageKey, readCaseReviewStatus } from "../../helpers/caseReviewStatus";
+import {
+  caseReviewEvents,
+  getCaseReviewStorageKey,
+  isSignOutEnabled,
+  readCaseReviewStatus,
+} from "../../helpers/caseReviewStatus";
 
 export default class CaseSignedOutLabel extends PureComponent {
   getKey = () => getCaseReviewStorageKey({ ...this.props.record, userId: getCurrentUserId() });
@@ -25,6 +30,7 @@ export default class CaseSignedOutLabel extends PureComponent {
   }
 
   render() {
+    if (!isSignOutEnabled(this.props.record, this.props.datasets)) return null;
     if (!readCaseReviewStatus(this.getKey()).signedOut) return null;
     return (
       <Typography.Text type="secondary" style={{ fontSize: 12, flex: "none", whiteSpace: "nowrap" }}>

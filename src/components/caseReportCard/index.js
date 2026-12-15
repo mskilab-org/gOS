@@ -75,7 +75,7 @@ export class CaseReportCard extends Component {
   };
 
   render() {
-    const { record, t, i18n, tReady, title, extra, children, className = "", ...cardProps } = this.props;
+    const { record, t, i18n, tReady, title, extra, children, className = "", signOutEnabled = true, ...cardProps } = this.props;
     const { storageKey, status } = this.state;
     const signedOutLabel = t("containers.list-view.case-status.signed-out");
     const unreadLabel = t("containers.list-view.case-status.mark-unread");
@@ -85,17 +85,19 @@ export class CaseReportCard extends Component {
         className={[className, status.viewed && "case-report-card-viewed"].filter(Boolean).join(" ")}
         title={
           <div className="case-report-heading">
-            <Tooltip title={signedOutLabel} mouseEnterDelay={0.05} trigger={["hover", "focus"]}>
-              <span className="case-report-status" onClick={this.stopPropagation} onKeyDown={this.stopPropagation}>
-                <Checkbox
-                  ref={this.checkboxRef}
-                  aria-label={signedOutLabel}
-                  checked={status.signedOut}
-                  disabled={!storageKey}
-                  onChange={this.handleSignedOutChange}
-                />
-              </span>
-            </Tooltip>
+            {signOutEnabled ? (
+              <Tooltip title={signedOutLabel} mouseEnterDelay={0.05} trigger={["hover", "focus"]}>
+                <span className="case-report-status" onClick={this.stopPropagation} onKeyDown={this.stopPropagation}>
+                  <Checkbox
+                    ref={this.checkboxRef}
+                    aria-label={signedOutLabel}
+                    checked={status.signedOut}
+                    disabled={!storageKey}
+                    onChange={this.handleSignedOutChange}
+                  />
+                </span>
+              </Tooltip>
+            ) : null}
             {title}
           </div>
         }
