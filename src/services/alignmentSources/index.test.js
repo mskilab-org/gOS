@@ -5,6 +5,7 @@ import { getAlignmentSource } from "./index";
 import {
   GDC_TOKEN_STORAGE_KEY,
   isPlausibleGdcToken,
+  verifyGdcToken,
 } from "./GdcSliceAlignmentSource";
 import { repositoryFactory, registerRepository } from "../repositories";
 
@@ -19,6 +20,7 @@ const dataset = {
 
 describe("alignment sources", () => {
   beforeEach(() => {
+    axios.get.mockReset();
     const store = new Map();
     global.window = {
       sessionStorage: {
@@ -79,6 +81,24 @@ describe("GDC token helpers", () => {
     expect(isPlausibleGdcToken("a".repeat(500))).toBe(true);
     expect(isPlausibleGdcToken("short")).toBe(false);
     expect(isPlausibleGdcToken("my token is " + "a".repeat(500))).toBe(false);
+  });
+
+  it("checks a token by fetching a header through the proxy", async () => {
+    axios.get
+      .mockResolvedValueOnce({
+        data: { htsget: { urls: [{ url: "http://proxy/slice/x?header=1", headers: { "X-Auth-Token": "tok" } }] } },
+      })
+      .mockResolvedValueOnce({ data: new ArrayBuffer(8) });
+    await expect(verifyGdcToken("http://proxy/htsget/reads/x", "tok")).resolves.toBeUndefined();
+    expect(axios.get.mock.calls[0][0]).toBe("http://proxy/htsget/reads/x?class=header&format=BAM");
+    expect(axios.get.mock.calls[1][0]).toBe("http://proxy/slice/x?header=1");
+  });
+
+  it("reports a refused token separately from an unreachable proxy", async () => {
+    axios.get.mockRejectedValueOnce({ response: { status: 403 } });
+    await expect(verifyGdcToken("u", "tok")).rejects.toMatchObject({ refused: true });
+    axios.get.mockRejectedValueOnce(new Error("network"));
+    await expect(verifyGdcToken("u", "tok")).rejects.toMatchObject({ refused: false });
   });
 
   it("does not require a token when the dataset says the proxy supplies one", async () => {

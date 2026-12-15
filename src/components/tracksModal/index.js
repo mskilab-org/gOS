@@ -84,7 +84,8 @@ export class TracksModal extends Component {
       nextProps.hetsnps?.missing !== this.props.hetsnps?.missing ||
       nextProps.mutations?.missing !== this.props.mutations?.missing ||
       nextProps.allelic?.missing !== this.props.allelic?.missing ||
-      nextProps.igv?.missing !== this.props.igv?.missing
+      nextProps.igv?.missing !== this.props.igv?.missing ||
+      nextProps.igv?.auth?.present !== this.props.igv?.auth?.present
     )
       return true;
 

@@ -11,10 +11,22 @@ export class GdcTokenPrompt extends Component {
   state = {
     value: "",
     invalid: false,
+    checking: false,
+    failure: null,
   };
 
+  mounted = false;
+
+  componentDidMount() {
+    this.mounted = true;
+  }
+
+  componentWillUnmount() {
+    this.mounted = false;
+  }
+
   handleChange = (event) => {
-    this.setState({ value: event.target.value, invalid: false });
+    this.setState({ value: event.target.value, invalid: false, failure: null });
   };
 
   // Reads the token file downloaded from the GDC portal; nothing is uploaded.
@@ -25,19 +37,32 @@ export class GdcTokenPrompt extends Component {
     return false;
   };
 
-  submit = (raw) => {
+  // onSubmit may take several seconds (the token is checked against GDC), so
+  // the controls stay disabled with a spinner until it settles.
+  submit = async (raw) => {
+    if (this.state.checking) return;
     const token = String(raw || "").trim();
     if (!isPlausibleGdcToken(token)) {
-      this.setState({ invalid: true });
+      this.setState({ invalid: true, failure: null });
       return;
     }
-    this.setState({ value: "", invalid: false });
-    this.props.onSubmit(token);
+    this.setState({ invalid: false, failure: null, checking: true });
+    try {
+      await this.props.onSubmit(token);
+      if (this.mounted) this.setState({ value: "", checking: false });
+    } catch (err) {
+      if (this.mounted) {
+        this.setState({
+          checking: false,
+          failure: err?.refused ? "refused" : "unreachable",
+        });
+      }
+    }
   };
 
   render() {
     const { t } = this.props;
-    const { value, invalid } = this.state;
+    const { value, invalid, checking, failure } = this.state;
     return (
       <Space
         direction="vertical"
@@ -61,17 +86,27 @@ export class GdcTokenPrompt extends Component {
             onChange={this.handleChange}
             onPressEnter={() => this.submit(value)}
             autoComplete="off"
+            disabled={checking}
             style={{ width: 320 }}
           />
-          <Button type="primary" onClick={() => this.submit(value)}>
-            {t("components.gdc-token-prompt.submit")}
+          <Button
+            type="primary"
+            loading={checking}
+            onClick={() => this.submit(value)}
+          >
+            {checking
+              ? t("components.gdc-token-prompt.checking")
+              : t("components.gdc-token-prompt.submit")}
           </Button>
           <Upload
             accept=".txt,text/plain"
+            disabled={checking}
             showUploadList={false}
             beforeUpload={this.handleFile}
           >
-            <Button>{t("components.gdc-token-prompt.load-file")}</Button>
+            <Button disabled={checking}>
+              {t("components.gdc-token-prompt.load-file")}
+            </Button>
           </Upload>
         </Space>
         {invalid && (
@@ -79,6 +114,18 @@ export class GdcTokenPrompt extends Component {
             type="error"
             showIcon
             message={t("components.gdc-token-prompt.invalid")}
+          />
+        )}
+        {checking && (
+          <Typography.Text type="secondary" role="status">
+            {t("components.gdc-token-prompt.checking-detail")}
+          </Typography.Text>
+        )}
+        {failure && (
+          <Alert
+            type="error"
+            showIcon
+            message={t(`components.gdc-token-prompt.${failure}`)}
           />
         )}
         <Typography.Text type="secondary">

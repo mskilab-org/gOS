@@ -44,6 +44,26 @@ export function clearGdcToken() {
   window.sessionStorage.removeItem(GDC_TOKEN_STORAGE_KEY);
 }
 
+// Checks a token against GDC by fetching one file's header through the proxy.
+// Resolves when GDC accepts it; rejects with error.refused = true when GDC
+// turns the token down (expired, or no access to this file).
+export async function verifyGdcToken(readsUrl, token) {
+  try {
+    const ticket = await axios.get(`${readsUrl}?class=header&format=BAM`, {
+      headers: { "X-Auth-Token": token },
+    });
+    const target = ticket.data.htsget.urls[0];
+    await axios.get(target.url, {
+      headers: target.headers,
+      responseType: "arraybuffer",
+    });
+  } catch (err) {
+    const error = new Error("GDC token check failed");
+    error.refused = [401, 403].includes(err?.response?.status);
+    throw error;
+  }
+}
+
 export class GdcSliceAlignmentSource {
   constructor(config = {}) {
     this.endpoint = String(config.endpoint || "").replace(/\/+$/, "");

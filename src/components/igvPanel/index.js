@@ -25,6 +25,7 @@ import igvActions from "../../redux/igv/actions";
 import {
   setGdcToken,
   clearGdcToken,
+  verifyGdcToken,
 } from "../../services/alignmentSources/GdcSliceAlignmentSource";
 
 const { updateDomains } = settingsActions;
@@ -64,8 +65,14 @@ export class IgvPanel extends Component {
     }
   };
 
-  handleTokenSubmit = (token) => {
+  // Rejects (and stores nothing) when GDC turns the token down.
+  handleTokenSubmit = async (token) => {
+    const readsUrl = Object.values(this.props.trackOptions || {})[0]?.url;
+    if (readsUrl) {
+      await verifyGdcToken(readsUrl, token);
+    }
     setGdcToken(token);
+    message.success(this.props.t("components.gdc-token-prompt.accepted"));
     this.props.fetchIGVData();
   };
 
