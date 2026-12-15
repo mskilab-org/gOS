@@ -211,7 +211,7 @@ describe("static case-report search", () => {
         caseReportId: "hidden-values",
         pair: "A",
         disease: "SCHEMA SECRET",
-        tmb: 1,
+        tmb: 5,
       },
       {
         datasetId: "b",
@@ -237,7 +237,7 @@ describe("static case-report search", () => {
     expect(
       filterCaseReportRecords(
         sourceRecords,
-        { tmb: [1, 1], orderId: 1 },
+        { tmb: [3, 6], orderId: 1 },
         mixedFields,
         fieldContext,
       ),

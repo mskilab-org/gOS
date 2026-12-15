@@ -32,7 +32,7 @@ const matches = (records, filters, fields) =>
 
 const renderers = [
   { renderer: "select", selection: ["AML"], matching: "AML", other: "Other" },
-  { renderer: "slider", selection: [2, 5], matching: 3, other: 9 },
+  { renderer: "slider", selection: [2, 5], matching: 3, other: 1 },
   {
     renderer: "date-range",
     selection: { from: "2024-02-01", to: "2024-02-29" },
@@ -54,7 +54,7 @@ describe.each(renderers)("absent $renderer cohort metadata", ({
   const query = { metric: selection };
 
   test.each([undefined, null, "", "  ", "NA", "N/A", " n/a ", "na", NaN, []])(
-    "does not bypass an assigned unavailable value (%p)",
+    "excludes absent and unavailable values (%p)",
     (value) => {
       expect(matches([
         record("match", { metric: matching }),
@@ -64,22 +64,55 @@ describe.each(renderers)("absent $renderer cohort metadata", ({
         record("schema-omitted", {}, "omitted"),
         record("schema-omitted-present", { metric: value }, "omitted"),
         record("schema-omitted-raw", { metric: other }, "omitted"),
-      ], query, fields)).toEqual(["absent", "match", "schema-omitted"]);
+      ], query, fields)).toEqual(["match"]);
     },
   );
 
-  it("passes absent properties and still applies the other filters", () => {
+  it("excludes absent properties even when the other filters match", () => {
     const allFields = [...fields, metadataField("disease", "select")];
     expect(matches([
-      record("keep", { disease: "AML" }),
-      record("reject", { disease: "Other" }),
+      record("keep", { disease: "AML", metric: matching }),
+      record("absent", { disease: "AML" }),
+      record("reject", { disease: "AML", metric: other }),
       record("hidden", { disease: "AML", visible: false }),
     ], { ...query, disease: ["AML"] }, allFields)).toEqual(["keep"]);
   });
 });
 
+describe.each(renderers)("$renderer filters across datasets that lack the field", ({
+  renderer, selection, matching, other,
+}) => {
+  const fields = [metadataField("qc.metric", renderer)];
+  const sourceRecords = [
+    record("match", { qc: { metric: matching } }, "with-field"),
+    record("non-match", { qc: { metric: other } }, "with-field"),
+    record("missing", {}, "with-field"),
+    // No schema: gOS assumes the default fields, so only the data shows the gap.
+    record("no-field-1", { qc: {} }, "without-field"),
+    record("no-field-2", {}, "without-field"),
+  ];
+  const datasets = [
+    { id: "with-field", fields }, { id: "without-field", fields },
+  ];
+  const query = { "qc.metric": selection };
+  const search = (records, dataset) =>
+    filterCaseReportRecords(records, query, fields, { dataset, datasets })
+      .map(({ caseReportId }) => caseReportId);
+
+  it("drops missing values, keeping datasets without the field for non-sliders", () => {
+    expect(search(sourceRecords, { isAllDatasets: true, fields }))
+      .toEqual(renderer === "slider"
+        ? ["match"]
+        : ["match", "no-field-1", "no-field-2"]);
+  });
+
+  it("applies the filter normally when a single dataset is open", () => {
+    expect(search(sourceRecords.slice(3), datasets[1])).toEqual([]);
+  });
+});
+
 describe("cohort metadata filter boundaries", () => {
-  it("retains missing metadata in a single dataset and without schema context", () => {
+  it("excludes missing metadata in a single dataset and without schema context", () => {
     const fields = [metadataField("disease", "select")];
     const dataset = { id: "enabled", fields };
     const sourceRecords = [
@@ -88,7 +121,7 @@ describe("cohort metadata filter boundaries", () => {
       record("other", { disease: "Other" }),
     ];
     const query = JSON.parse(JSON.stringify({ disease: ["AML"] }));
-    const expected = sourceRecords.slice(0, 2);
+    const expected = sourceRecords.slice(0, 1);
     expect(filterCaseReportRecords(sourceRecords, query, fields, {
       dataset, datasets: [dataset],
     })).toEqual(expected);
@@ -104,7 +137,7 @@ describe("cohort metadata filter boundaries", () => {
     ];
     expect(matches(sourceRecords, {
       date: { from: "2024-02-01", to: "2024-02-29" },
-    }, fields)).toEqual(["missing"]);
+    }, fields)).toEqual([]);
     expect(matches(sourceRecords, {
       date: { from: "2024-02-29", to: "2024-02-01" },
     }, fields)).toEqual([]);
@@ -117,7 +150,7 @@ describe("cohort metadata filter boundaries", () => {
       record("zero", { metric: 0 }),
       record("false", { metric: false }),
       record("missing"),
-    ], { metric: [1] }, fields)).toEqual(["match", "missing"]);
+    ], { metric: [1] }, fields)).toEqual(["match"]);
   });
 
   it("applies numeric ranges to zero and numeric strings, but rejects unusable numbers", () => {
@@ -135,7 +168,7 @@ describe("cohort metadata filter boundaries", () => {
       .toEqual([3, 3]);
   });
 
-  it("keeps zero distinct from assigned blank or N/A numeric values", () => {
+  it("keeps NA at a minimum of zero and drops it once the minimum is raised", () => {
     const fields = [metadataField("metric", "slider")];
     expect(matches([
       record("zero", { metric: 0 }),
@@ -145,10 +178,12 @@ describe("cohort metadata filter boundaries", () => {
       record("null", { metric: null }),
       record("na", { metric: "N/A" }),
       record("absent"),
-    ], { metric: [0, 5] }, fields)).toEqual(["absent", "zero"]);
+    ], { metric: [0, 5] }, fields)).toEqual([
+      "absent", "blank", "false", "na", "null", "zero",
+    ]);
   });
 
-  it("preserves inactive full-range sliders but filters N/A with a saved narrowed range", () => {
+  it("filters N/A from saved ranges only when the minimum is raised", () => {
     const fields = [metadataField("metric", "slider")];
     const sourceRecords = [
       record("absent"),
@@ -159,14 +194,16 @@ describe("cohort metadata filter boundaries", () => {
     ];
     expect(matches(sourceRecords, { metric: [3, 9] }, fields)).toHaveLength(5);
     const savedQuery = JSON.parse(JSON.stringify({ metric: [3, 5] }));
-    expect(matches(sourceRecords, savedQuery, fields)).toEqual(["absent", "match"]);
+    expect(matches(sourceRecords, savedQuery, fields))
+      .toEqual(["absent", "match", "na", "null"]);
+    expect(matches(sourceRecords, { metric: [4, 9] }, fields)).toEqual(["other"]);
   });
 
-  it("ignores absent nested numeric metadata", () => {
+  it("excludes absent nested numeric metadata", () => {
     const fields = [metadataField("qc.depth", "slider")];
     expect(matches([
       record("match", { qc: { depth: 3 } }),
-      record("non-match", { qc: { depth: 9 } }),
+      record("non-match", { qc: { depth: 1 } }),
       record("missing-parent"),
       record("missing-leaf", { qc: {} }),
       record("null-leaf", { qc: { depth: null } }),
@@ -177,9 +214,7 @@ describe("cohort metadata filter boundaries", () => {
       record("empty-parent", { qc: [] }),
       record("literal-na-key", { "qc.depth": "N/A" }),
       record("literal-null-key", { "qc.depth": null }),
-    ], { "qc.depth": [2, 5] }, fields)).toEqual([
-      "match", "missing-leaf", "missing-parent",
-    ]);
+    ], { "qc.depth": [2, 5] }, fields)).toEqual(["match"]);
   });
 
   it("does not ignore known array values just because an array also contains N/A", () => {
@@ -189,11 +224,11 @@ describe("cohort metadata filter boundaries", () => {
       record("non-match", { metric: [null, "Other"] }),
       record("assigned-unavailable", { metric: [null, "N/A", ""] }),
       record("missing"),
-    ], { metric: ["AML"] }, fields)).toEqual(["match", "missing"]);
+    ], { metric: ["AML"] }, fields)).toEqual(["match"]);
   });
 
   test.each(["OR", "AND", "NOT"])(
-    "ignores missing cascader metadata for the %s operator",
+    "treats missing cascader metadata as a non-match for the %s operator",
     (operator) => {
       const fields = [metadataField("treatment", "cascader")];
       const result = matches([
@@ -205,11 +240,11 @@ describe("cohort metadata filter boundaries", () => {
       ], { treatment: [["Drug", "Drug: A"]], operator }, fields);
       expect(result).toEqual(operator === "NOT"
         ? ["empty", "missing", "na", "other"]
-        : ["match", "missing"]);
+        : ["match"]);
     },
   );
 
-  it("matches explicit null and N/A selections without treating N/A as absent", () => {
+  it("matches absent metadata only for an explicit null selection", () => {
     const fields = [metadataField("disease", "select")];
     const sourceRecords = [
       record("known", { disease: "AML" }),
@@ -220,7 +255,7 @@ describe("cohort metadata filter boundaries", () => {
     expect(matches(sourceRecords, { disease: ["null"] }, fields))
       .toEqual(["absent", "null"]);
     expect(matches(sourceRecords, { disease: ["N/A"] }, fields))
-      .toEqual(["absent", "na"]);
+      .toEqual(["na"]);
   });
 
   test.each(["sourceDatasetTitle", "datasetId", "pair", "patient_id", "caseReportId", "id"])(

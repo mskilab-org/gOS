@@ -41,7 +41,7 @@ const nonEmptyFilterEntries = (searchFilters = {}) =>
 
 const normalizeValues = (value) => (Array.isArray(value) ? value : [value]);
 
-// Identity and event selections still require an explicit match.
+// Identity and event selections always require an explicit match.
 const STRICT_FILTER_FIELDS = new Set([
   "datasetId",
   "sourceDatasetTitle",
@@ -65,6 +65,22 @@ const isMetadataFieldAbsent = (record, path) => {
     value = value[key];
   }
   return false;
+};
+
+/**
+ * Across all datasets, a filter does not apply to a source dataset in which no
+ * case carries the field. Where any case carries it, missing values are NA.
+ */
+const buildFieldNotApplicable = (records, key, dataset) => {
+  if (dataset?.isAllDatasets !== true || STRICT_FILTER_FIELDS.has(key)) {
+    return () => false;
+  }
+  const datasetIdsWithField = new Set(
+    records
+      .filter((record) => !isMetadataFieldAbsent(record, key))
+      .map((record) => record.datasetId),
+  );
+  return (record) => !datasetIdsWithField.has(record.datasetId);
 };
 
 const recordMatchesSelection = (recordValue, selectedValue) => {
@@ -235,8 +251,11 @@ export const filterCaseReportRecords = (
 
     if (fallbackFilter?.external || field?.external) return;
 
-    const ignoresAbsentField = (record) =>
-      !STRICT_FILTER_FIELDS.has(key) && isMetadataFieldAbsent(record, key);
+    const fieldNotApplicable = buildFieldNotApplicable(
+      sourceRecords,
+      key,
+      externalData.dataset,
+    );
 
     if (key === "texts") {
       const searchText = `${selectedValue}`.toLowerCase();
@@ -260,7 +279,7 @@ export const filterCaseReportRecords = (
       records = records.filter(
         (record) =>
           !range.invalid &&
-          (ignoresAbsentField(record) ||
+          (fieldNotApplicable(record) ||
             (recordHasField(record, key) &&
               specimenDateMatchesRangeFilter(recordFieldValue(record, key), range))),
       );
@@ -271,21 +290,15 @@ export const filterCaseReportRecords = (
       // Reset can submit an empty extent, serialized as [null, null] when saved.
       if (selectedValue.every((value) => value == null)) return;
 
-      // Untouched full-range sliders are inactive, including in saved queries.
       const extent = getNumericFilterExtent(
         sourceRecords.map((record) => recordFieldValue(record, key)).flat(),
       );
-      if (
-        selectedValue.length === 2 &&
-        extent[0] != null &&
-        Number(selectedValue[0]) === extent[0] &&
-        Number(selectedValue[1]) === extent[1]
-      ) return;
+      // NA cases are kept only while the lower bound is at the slider's minimum.
+      const includesNA = Number(selectedValue[0]) <= (extent[0] ?? 0);
 
       records = records.filter((record) => {
-        if (ignoresAbsentField(record)) return true;
-        if (!recordHasField(record, key)) return false;
         const value = normalizeNumericFilterValue(recordFieldValue(record, key));
+        if (value === undefined) return includesNA;
         return value >= selectedValue[0] && value <= selectedValue[1];
       });
       return;
@@ -295,7 +308,7 @@ export const filterCaseReportRecords = (
       const selectedValues = normalizeValues(selectedValue);
       records = records.filter(
         (record) =>
-          ignoresAbsentField(record) ||
+          fieldNotApplicable(record) ||
           (recordHasField(record, key) &&
             selectedValues.some((item) =>
               recordMatchesSelection(recordFieldValue(record, key), item),
@@ -312,7 +325,7 @@ export const filterCaseReportRecords = (
         recordMatchesSelection(recordFieldValue(record, key), item);
 
       records = records.filter((record) => {
-        if (ignoresAbsentField(record)) return true;
+        if (fieldNotApplicable(record)) return true;
         if (operator === "AND") {
           return selectedValues.every((item) => matches(record, item));
         }

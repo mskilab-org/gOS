@@ -97,7 +97,7 @@ Available `viewType` renderers:
 
 **Cohort Filters:** Define dataset-specific filters for the cohort-level view using `schema`. When provided, this overrides the default schema from settings. Each filter must include `id`, `title`, and `type`.
 
-Active cohort metadata filters are skipped only when the metadata key is absent from the case record, including an absent nested key. A present key assigned `N/A`, null, a blank, an empty list, or an invalid value is evaluated normally; it does not bypass the filter. A nested parent assigned an unusable value (for example, `qc: null`) also does not bypass the filter. Source-schema restrictions still apply to present values. Untouched full-range sliders remain inactive. All other active filters still apply. This behavior covers single-dataset and all-accessible-dataset views, saved queries, and aggregations. Dataset, Pair, Patient ID, case-ID, tags, free-text, and interpretation filters remain strict.
+Numeric sliders keep cases with no usable value (an absent key, `N/A`, null, a blank, or an invalid value) while the lower bound is at the slider's minimum, and exclude them once it is raised. This applies to single-dataset and all-accessible-dataset views alike. Other active metadata filters exclude cases with no value, except that the `NOT` operator keeps them and an explicit null selection matches them. In the all-accessible-datasets view, these non-numeric filters do not apply to a source dataset in which no case carries the field, so its cases are kept. Dataset, Pair, Patient ID, case-ID, tags, free-text, and interpretation filters always require a match. This behavior covers saved queries and aggregations.
 
 ### Report styles and primary-site choices
 

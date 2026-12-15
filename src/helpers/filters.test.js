@@ -118,7 +118,8 @@ describe("mixed-schema slider defaults", () => {
     expect(search({
       sourceDatasetTitle: ["PACT"], snv_count: snvExtent,
     }, sourceRecords)).toHaveLength(16);
-    expect(search({ snv_count: [2, 3] }, sourceRecords)).toHaveLength(3);
+    expect(search({ snv_count: [2, 3] }, sourceRecords)).toHaveLength(19);
+    expect(search({ snv_count: [2.5, 3] }, sourceRecords)).toHaveLength(1);
   });
 
   it("restores every case when Reset submits all slider extents", () => {
@@ -145,24 +146,28 @@ describe("mixed-schema slider defaults", () => {
     expect(pageRecords).toEqual(matchedRecords.slice(5, 10));
   });
 
-  it("keeps narrowed ranges active and rejects present schema-omitted values", () => {
+  it("rejects schema-omitted values once the minimum is raised", () => {
     const sourceRecords = reports.map((record) => ({ ...record, snv_count: 3 }));
+    sourceRecords[0].snv_count = 4;
     sourceRecords[1].snv_count = 9;
-    expect(search({ snv_count: [3, 5] }, sourceRecords).map(
+    sourceRecords.push({ ...sourceRecords[0], caseReportId: "pillar-3", snv_count: 3 });
+    expect(search({ snv_count: [4, 5] }, sourceRecords).map(
       ({ caseReportId }) => caseReportId,
     )).toEqual(["pillar-1"]);
     expect(search({
-      sourceDatasetTitle: ["PACT"], snv_count: [3, 5],
+      sourceDatasetTitle: ["PACT"], snv_count: [4, 5],
     }, sourceRecords)).toEqual([]);
     expect(search({ "coverage_qc.total_reads": [100, 105] })).toHaveLength(8);
+    expect(search({ "coverage_qc.total_reads": [101, 105] })).toHaveLength(5);
   });
 
   it("uses the full source extent, not the results of earlier filters", () => {
-    const query = { disease: ["AML"], snv_count: [3, 3] };
+    // The matching case alone spans [9, 9], but the full source starts at 3.
+    const query = { disease: ["Other"], snv_count: [9, 9] };
     expect(search(query).map(({ caseReportId }) => caseReportId)).toEqual([
-      "pillar-1",
+      "pillar-2",
     ]);
-    expect(search({ snv_count: [3, 3], disease: ["AML"] })).toEqual(search(query));
+    expect(search({ snv_count: [9, 9], disease: ["Other"] })).toEqual(search(query));
   });
 
   it("treats a single-value full extent as inactive", () => {
@@ -178,9 +183,7 @@ describe("mixed-schema slider defaults", () => {
     const sourceRecords = reports.map((record) => (
       record.caseReportId === "pillar-2" ? { ...record, visible: false } : record
     ));
-    expect(search({ snv_count: [3, 3] }, sourceRecords).map(
-      ({ caseReportId }) => caseReportId,
-    )).toEqual(["pillar-1"]);
+    expect(search({ snv_count: [9, 9] }, sourceRecords)).toEqual([]);
     expect(search({ snv_count: [3, 9] }, sourceRecords)).toHaveLength(17);
   });
 });
