@@ -1,0 +1,88 @@
+name: Deploy Public Site to AWS
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+# Let a running deploy finish so the site is never left half-uploaded.
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Skipped in forks and until the repository variables are configured.
+    if: github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BUCKET: ${{ vars.AWS_SITE_BUCKET }}
+      DISTRIBUTION_ID: ${{ vars.AWS_DISTRIBUTION_ID }}
+      SITE_URL: ${{ vars.AWS_SITE_URL }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Use Node 23
+        uses: actions/setup-node@v4
+        with:
+          node-version: "23.x"
+          cache: "yarn"
+
+      - name: Install deps
+        run: yarn install --frozen-lockfile
+
+      - name: Build
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+          REACT_APP_RELEASE_TAG: build-${{ github.sha }}
+          REACT_APP_RELEASE_COMMIT: ${{ github.sha }}
+        run: CI=false yarn build
+
+      - name: Assume AWS deploy role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      # Datasets (data/, genes/, datasets.json) are managed outside CI and are
+      # never touched. Nothing is deleted, so open tabs keep their old bundles.
+      - name: Upload site
+        run: |
+          set -euo pipefail
+          test -s build/index.html
+          aws s3 sync build/static "s3://${BUCKET}/static" \
+            --size-only --only-show-errors \
+            --cache-control "public,max-age=31536000,immutable"
+          aws s3 sync build "s3://${BUCKET}" --only-show-errors \
+            --exclude "static/*" --exclude "index.html" \
+            --exclude "data*" --exclude "genes/*"
+          # Last, so the page never points at bundles that are not uploaded yet.
+          aws s3 cp build/index.html "s3://${BUCKET}/index.html" \
+            --only-show-errors --cache-control "no-cache"
+
+      - name: Refresh CloudFront
+        run: |
+          set -euo pipefail
+          ID=$(aws cloudfront create-invalidation \
+            --distribution-id "$DISTRIBUTION_ID" \
+            --paths "/" "/index.html" "/settings.json" "/igvGenomes.json" \
+              "/all_extracted_trials.json" "/workers/*" \
+            --query Invalidation.Id --output text)
+          aws cloudfront wait invalidation-completed \
+            --distribution-id "$DISTRIBUTION_ID" --id "$ID"
+
+      - name: Check the live site serves this build
+        run: |
+          set -euo pipefail
+          BUNDLE=$(grep -oE 'static/js/main\.[0-9a-f]+\.js' build/index.html | head -1)
+          test -n "$BUNDLE"
+          curl -fsS "${SITE_URL}/index.html" | grep -qF "$BUNDLE"
+          curl -fsS -o /dev/null "${SITE_URL}/${BUNDLE}"
