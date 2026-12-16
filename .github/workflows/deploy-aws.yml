@@ -53,7 +53,7 @@ jobs:
           aws-region: us-east-1
 
       # Datasets (data/, genes/, datasets.json) are managed outside CI and are
-      # never touched. Nothing is deleted, so open tabs keep their old bundles.
+      # never touched.
       - name: Upload site
         run: |
           set -euo pipefail
@@ -67,6 +67,9 @@ jobs:
           # Last, so the page never points at bundles that are not uploaded yet.
           aws s3 cp build/index.html "s3://${BUCKET}/index.html" \
             --only-show-errors --cache-control "no-cache"
+          # Keep only this build's bundles so storage does not grow with each push.
+          aws s3 sync build/static "s3://${BUCKET}/static" \
+            --delete --size-only --only-show-errors
 
       - name: Refresh CloudFront
         run: |
