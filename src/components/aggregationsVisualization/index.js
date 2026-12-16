@@ -13,6 +13,10 @@ import CategoricalScatterPlot from "./categoricalScatterPlot";
 import DensityPlot from "./densityPlot";
 import OncoPrintPlot from "./oncoPrintPlot";
 import PlotTooltip from "./plotTooltip";
+import {
+  SAVED_SEARCH_COLOR,
+  buildSavedSearchCohorts,
+} from "./savedSearchCohorts";
 import signatureMetadata from "../../translations/en/signatures.json";
 import { sourceCaseIdentityKey } from "../../helpers/browseScope";
 import {
@@ -62,6 +66,8 @@ export class AggregationsVisualization extends Component {
   _cachedScatterColorConfig = null;
   _cachedScatterColorConfigKey = null;
   _cachedScatterColorConfigRecords = null;
+  _cachedSavedSearchCohorts = null;
+  _cachedSavedSearchInputs = [];
 
   constructor(props) {
     super(props);
@@ -78,6 +84,7 @@ export class AggregationsVisualization extends Component {
       colorByVariable: null,
       selectedGene: null,
       selectedPatientId: null,
+      selectedFavoriteIds: [],
       selectedGeneSet: "top20",
       appliedGeneExpression: "",
       tooltip: {
@@ -381,8 +388,74 @@ export class AggregationsVisualization extends Component {
     return frequencies;
   }
 
+  getSelectedFavorites() {
+    return this.state.selectedFavoriteIds
+      .map((id) =>
+        (this.props.favoriteSearches || []).find(
+          (favoriteSearch) => favoriteSearch.id === id,
+        ),
+      )
+      .filter((favoriteSearch) => favoriteSearch?.searchId);
+  }
+
+  isComparingSavedSearches() {
+    return (
+      this.state.colorByVariable === SAVED_SEARCH_COLOR &&
+      this.state.scatterPlotType === "scatter" &&
+      this.getPlotType() === "scatter" &&
+      this.getSelectedFavorites().length > 0
+    );
+  }
+
+  getSavedSearchCohorts() {
+    const { filteredRecords, favoriteSearches, comparisonCohorts, t } = this.props;
+    const inputs = [
+      filteredRecords,
+      favoriteSearches,
+      comparisonCohorts,
+      this.state.selectedFavoriteIds,
+    ];
+    if (
+      !this._cachedSavedSearchCohorts ||
+      inputs.some((input, index) => input !== this._cachedSavedSearchInputs[index])
+    ) {
+      this._cachedSavedSearchInputs = inputs;
+      this._cachedSavedSearchCohorts = buildSavedSearchCohorts({
+        currentRecords: filteredRecords,
+        selectedFavorites: this.getSelectedFavorites(),
+        comparisonCohorts,
+        labels: {
+          title: t("containers.list-view.cohorts.saved-queries"),
+          current: t("containers.list-view.cohorts.current-query"),
+          multiple: t("containers.list-view.cohorts.multiple-queries"),
+        },
+      });
+    }
+    return this._cachedSavedSearchCohorts;
+  }
+
+  getPlotRecords() {
+    return this.isComparingSavedSearches()
+      ? this.getSavedSearchCohorts().records
+      : this.props.filteredRecords || [];
+  }
+
+  handleFavoriteSelectionChange = (selectedFavoriteIds) => {
+    const previousIds = this.state.selectedFavoriteIds;
+    this.setState({ selectedFavoriteIds }, () => {
+      this.getSelectedFavorites()
+        .filter(({ id }) => !previousIds.includes(id))
+        .forEach(({ searchId, name }) =>
+          this.props.fetchCohortStatistics(searchId, {
+            comparison: true,
+            label: name,
+          }),
+        );
+    });
+  };
+
   getPlotConfiguration() {
-    const { filteredRecords = [] } = this.props;
+    const filteredRecords = this.getPlotRecords();
     const { xVariable, yVariable, colorVariable, selectedGeneSet } = this.state;
     const containerWidth = this.currentWidth || 600;
     const height = 600;
@@ -949,6 +1022,14 @@ export class AggregationsVisualization extends Component {
                       onColorChange={(val) => this.setState({ colorByVariable: val })}
                       onGeneChange={(val) => this.setState({ selectedGene: val })}
                       onPatientIdChange={(val) => this.setState({ selectedPatientId: val })}
+                      favoriteSearches={this.props.favoriteSearches}
+                      selectedFavoriteIds={this.state.selectedFavoriteIds}
+                      favoritesLoading={this.getSelectedFavorites().some(
+                        ({ searchId }) =>
+                          this.props.comparisonCohortsLoading?.[searchId],
+                      )}
+                      savedSearchesLabel={this.props.t("containers.list-view.cohorts.saved-queries")}
+                      onFavoritesChange={this.handleFavoriteSelectionChange}
                       onGeneSetChange={(val) => this.setState({ selectedGeneSet: val })}
                       onApplyExpression={(val) => this.setState({ appliedGeneExpression: val })}
                     />
@@ -1052,7 +1133,7 @@ export class AggregationsVisualization extends Component {
 
                    {plotType === "scatter" && (
                       <ScatterPlot
-                        data={filteredRecords}
+                        data={this.getPlotRecords()}
                         config={config}
                         colorConfig={this.getColorConfigForScatter()}
                         xVariable={this.state.xVariable}
@@ -1092,6 +1173,10 @@ export class AggregationsVisualization extends Component {
   }
 
   getColorConfigForScatter() {
+    if (this.isComparingSavedSearches()) {
+      return this.getSavedSearchCohorts().colorConfig;
+    }
+
     const { filteredRecords = [] } = this.props;
     const {
       colorByVariable,
@@ -1124,7 +1209,7 @@ export class AggregationsVisualization extends Component {
       return config;
     };
 
-    if (!colorByVariable) {
+    if (!colorByVariable || colorByVariable === SAVED_SEARCH_COLOR) {
       return cacheColorConfig({ colorAccessor: null, colorScale: null, colorCategories: [] });
     }
 
@@ -1217,9 +1302,10 @@ export class AggregationsVisualization extends Component {
       appliedGeneExpression,
     } = this.state;
     const colorConfig = this.getColorConfigForScatter();
-    const { colorScale, colorCategories } = colorConfig;
+    const { colorScale, colorCategories, categoryLabels } = colorConfig;
+    const isSavedSearch = colorByVariable === SAVED_SEARCH_COLOR;
 
-    if (!colorScale || colorCategories.length === 0 || colorCategories.length > 10) {
+    if (!colorScale || colorCategories.length === 0 || (colorCategories.length > 10 && !isSavedSearch)) {
       return null;
     }
 
@@ -1232,6 +1318,8 @@ export class AggregationsVisualization extends Component {
       }
     } else if (colorByVariable === "patient_id") {
       label = selectedPatientId || "Patient ID";
+    } else if (isSavedSearch) {
+      label = this.props.t("containers.list-view.cohorts.saved-queries");
     } else {
       label = getColumnLabel(colorByVariable);
     }
@@ -1254,7 +1342,7 @@ export class AggregationsVisualization extends Component {
               borderRadius: "50%",
               backgroundColor: colorScale(cat),
             }} />
-            <span style={{ fontSize: 11, color: "#333" }}>{cat}</span>
+            <span style={{ fontSize: 11, color: "#333" }}>{categoryLabels?.[cat] ?? cat}</span>
           </div>
         ))}
       </div>

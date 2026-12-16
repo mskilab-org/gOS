@@ -1,8 +1,10 @@
 import React, { Component } from "react";
-import { Cascader, Select, Input, Button } from "antd";
+import { Cascader, Select, Input, Button, Spin } from "antd";
 import * as d3 from "d3";
 import { categoricalColumns, getValue, getColumnLabel, MAX_COLOR_CATEGORIES, parseGeneExpression, evaluateGeneExpression } from "./helpers";
 import { hasGene, parseDriverGenes } from "../../helpers/geneAggregations";
+import SavedQuerySelector from "../savedQuerySelector";
+import { SAVED_SEARCH_COLOR } from "./savedSearchCohorts";
 
 const PATIENT_OPTIONS_LIMIT = 100;
 
@@ -223,6 +225,11 @@ class ColorControls extends Component {
 
     const options = [
       { value: "none", label: "None" },
+      {
+        value: SAVED_SEARCH_COLOR,
+        label: this.props.savedSearchesLabel,
+        disabled: !(this.props.favoriteSearches || []).length,
+      },
       ...colorableColumns.map((col) => ({
         value: col.dataIndex,
         label: col.label,
@@ -393,6 +400,18 @@ class ColorControls extends Component {
               </Select.Option>
             ))}
           </Select>
+        )}
+        {colorByVariable === SAVED_SEARCH_COLOR && (
+          <>
+            <div style={{ width: 280 }}>
+              <SavedQuerySelector
+                favoriteSearches={this.props.favoriteSearches}
+                selectedFavoriteIds={this.props.selectedFavoriteIds}
+                onChange={this.props.onFavoritesChange}
+              />
+            </div>
+            {this.props.favoritesLoading && <Spin size="small" />}
+          </>
         )}
         {colorByVariable === "patient_id" && (
           <Select

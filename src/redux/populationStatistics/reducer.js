@@ -103,6 +103,7 @@ export default function appReducer(state = initState, action) {
                 [action.searchId]: {
                   label: action.label,
                   cohort: action.cohort || [],
+                  records: action.records || [],
                 },
               }
             : state.comparisonCohorts,

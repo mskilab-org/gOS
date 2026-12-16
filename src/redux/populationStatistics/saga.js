@@ -207,6 +207,11 @@ export function* fetchCohortStatistics(action) {
       comparison: action.comparison,
       label: action.label,
       cohort: result.general,
+      records: action.comparison
+        ? records.map((record) =>
+            projectSourceRecordFields(record, datasets, dataset),
+          )
+        : undefined,
     });
   } catch (error) {
     yield put({

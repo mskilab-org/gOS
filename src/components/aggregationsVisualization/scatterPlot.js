@@ -61,7 +61,7 @@ class ScatterPlot extends Component {
     } = this.props;
 
     const { xScale, yScale, panelWidth, panelHeight, margins } = config;
-    const { colorAccessor, colorScale } = colorConfig;
+    const { colorAccessor, colorScale, describeRecord } = colorConfig;
 
     const xAccessor = (d) => getValue(d, xVariable);
     const yAccessor = (d) => getValue(d, yVariable);
@@ -83,6 +83,8 @@ class ScatterPlot extends Component {
           label: getColumnLabel(colorByVariable),
           value: d.patient_id || "N/A",
         });
+      } else if (describeRecord) {
+        items.push({ label: colorConfig.label, value: describeRecord(d) });
       } else if (colorByVariable && colorAccessor) {
         const colorVal = colorAccessor(d);
         if (colorVal != null) {

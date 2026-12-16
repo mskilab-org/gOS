@@ -424,7 +424,9 @@
       "cohorts": {
         "compare-label": "Compare with",
         "compare-placeholder": "Select saved queries",
-        "current-query": "Current query"
+        "current-query": "Current query",
+        "saved-queries": "Saved queries",
+        "multiple-queries": "In several saved queries"
       },
       "ordering": "Sorting by <strong>{{attribute}}</strong> in <strong>{{sort}}</strong> order"
     },

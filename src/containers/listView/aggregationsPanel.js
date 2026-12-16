@@ -11,6 +11,7 @@ import { getRecurrenceUrl } from "../../components/recurrencePanel/helpers";
 import { loadPathways } from "../../helpers/geneAggregations";
 import { filterCaseReportRecords } from "../../helpers/caseReportsSearch";
 import { projectSourceRecordFields } from "../../helpers/browseScope";
+import populationStatisticsActions from "../../redux/populationStatistics/actions";
 
 const { Text } = Typography;
 
@@ -213,6 +214,10 @@ class AggregationsPanel extends Component {
                       dataset={dataset}
                       pathwayMap={pathwayMap}
                       visualizationPreset={this.props.visualizationPreset}
+                      favoriteSearches={this.props.favoriteSearches}
+                      comparisonCohorts={this.props.comparisonCohorts}
+                      comparisonCohortsLoading={this.props.comparisonCohortsLoading}
+                      fetchCohortStatistics={this.props.fetchCohortStatistics}
                     />
                   </div>
                 </div>
@@ -241,6 +246,13 @@ const mapStateToProps = (state) => ({
   casesWithInterpretations: state.CaseReports.casesWithInterpretations,
   datasets: state.Datasets.records,
   settingsData: state.Settings.data,
+  favoriteSearches: state.CaseReports.favoriteSearches,
+  comparisonCohorts: state.PopulationStatistics.comparisonCohorts,
+  comparisonCohortsLoading: state.PopulationStatistics.comparisonCohortsLoading,
 });
 
-export default connect(mapStateToProps)(withTranslation("common")(AggregationsPanel));
+const mapDispatchToProps = {
+  fetchCohortStatistics: populationStatisticsActions.fetchCohortStatistics,
+};
+
+export default connect(mapStateToProps, mapDispatchToProps)(withTranslation("common")(AggregationsPanel));
