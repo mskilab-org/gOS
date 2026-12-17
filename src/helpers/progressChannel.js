@@ -8,8 +8,9 @@ export function createProgressChannel(config) {
     const source = axios.CancelToken.source();
 
     const onDownloadProgress = (progressEvent) => {
+      // Browsers report no total for compressed files; config.size stands in.
       const progress = Math.round(
-        (progressEvent.loaded * 100) / progressEvent.total
+        (progressEvent.loaded * 100) / (progressEvent.total || config.size)
       );
       emit(progress); // Emit the progress to the channel
     };

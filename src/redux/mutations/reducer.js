@@ -13,6 +13,9 @@ const initState = {
   },
   error: null,
   missing: false,
+  // The case has mutations, but nothing on screen has asked for them yet.
+  pending: false,
+  size: null,
 };
 
 export default function appReducer(state = initState, action) {
@@ -31,7 +34,13 @@ export default function appReducer(state = initState, action) {
         },
         loading: true,
         missing: false,
+        pending: false,
+        size: null,
       };
+    case actions.FETCH_MUTATIONS_DATA_AVAILABLE:
+      return { ...state, pending: true, size: action.size };
+    case actions.LOAD_MUTATIONS_DATA:
+      return { ...state, pending: false };
     case actions.FETCH_MUTATIONS_DATA_REQUEST_LOADING:
       return {
         ...state,

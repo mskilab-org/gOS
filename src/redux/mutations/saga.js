@@ -1,4 +1,4 @@
-import { all, takeEvery, put, call, select, take } from "redux-saga/effects";
+import { all, takeLatest, put, call, select, take } from "redux-saga/effects";
 import axios from "axios";
 import { dataToGenome } from "../../helpers/utility";
 import { createProgressChannel } from "../../helpers/progressChannel";
@@ -10,20 +10,25 @@ import {
   isMissingDataResponse,
 } from "../../helpers/dataAvailability";
 
-function* fetchData(action) {
-  const currentState = yield select(getCurrentState);
-  const { filename } = currentState.Mutations;
-  const { dataset, chromoBins } = currentState.Settings;
-  const { id } = currentState.CaseReport;
+const getFilePath = ({ Mutations, Settings, CaseReport }) =>
+  `${Settings.dataset.dataPath}${CaseReport.id}/${Mutations.filename}`;
 
-  const filePath = `${dataset.dataPath}${id}/${filename}`;
-
+// These files can be large, so opening a case only checks that one exists; it
+// is loaded when the track is first shown.
+function* checkAvailability() {
+  const filePath = getFilePath(yield select(getCurrentState));
   try {
     const availabilityResponse = yield call(axios.head, filePath);
     if (isMissingDataResponse(availabilityResponse)) {
       yield put({ type: actions.FETCH_MUTATIONS_DATA_MISSING });
       return;
     }
+    yield put({
+      type: actions.FETCH_MUTATIONS_DATA_AVAILABLE,
+      size:
+        Number(availabilityResponse.headers?.["x-amz-meta-uncompressed-size"]) ||
+        null,
+    });
   } catch (error) {
     if (isMissingDataError(error)) {
       yield put({
@@ -35,12 +40,17 @@ function* fetchData(action) {
         error,
       });
     }
-    return;
   }
+}
+
+function* loadData() {
+  const currentState = yield select(getCurrentState);
+  const { chromoBins } = currentState.Settings;
 
   // Set up the channel configuration
   const channelConfig = {
-    url: filePath,
+    url: getFilePath(currentState),
+    size: currentState.Mutations.size,
     cancelToken: getCancelToken(),
   };
 
@@ -86,8 +96,18 @@ function* fetchData(action) {
   }
 }
 
+// One task for both steps, so opening another case stops a running download.
+function* fetchData(action) {
+  yield* action.type === actions.LOAD_MUTATIONS_DATA
+    ? loadData()
+    : checkAvailability();
+}
+
 function* actionWatcher() {
-  yield takeEvery(actions.FETCH_MUTATIONS_DATA_REQUEST, fetchData);
+  yield takeLatest(
+    [actions.FETCH_MUTATIONS_DATA_REQUEST, actions.LOAD_MUTATIONS_DATA],
+    fetchData
+  );
 }
 
 export default function* rootSaga() {

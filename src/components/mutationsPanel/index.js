@@ -24,6 +24,7 @@ import {
 } from "../../helpers/utility";
 import * as htmlToImage from "html-to-image";
 import ErrorPanel from "../errorPanel";
+import mutationsActions from "../../redux/mutations/actions";
 import Wrapper from "./index.style";
 import MutationsPlot from "../mutationsPlotWebGL";
 import HoverLine from "../hoverLine";
@@ -66,6 +67,8 @@ class MutationsPanel extends Component {
     // Check visibility/loading state
     if (
       nextProps.loading !== this.props.loading ||
+      nextProps.loadingPercentage !== this.props.loadingPercentage ||
+      nextProps.pending !== this.props.pending ||
       nextProps.visible !== this.props.visible ||
       nextProps.inViewport !== this.props.inViewport ||
       nextProps.error !== this.props.error
@@ -83,11 +86,13 @@ class MutationsPanel extends Component {
   }
 
   componentDidMount() {
+    this.loadIfPending();
     this.updateWidth();
     window.addEventListener("resize", this.updateWidth);
   }
 
   componentDidUpdate(prevProps, prevState) {
+    this.loadIfPending();
     // Check if the parent width has changed after the update
     if (prevState.parentWidth !== this.state.parentWidth) {
       this.updateWidth();
@@ -97,6 +102,10 @@ class MutationsPanel extends Component {
   componentWillUnmount() {
     window.removeEventListener("resize", this.updateWidth);
   }
+
+  loadIfPending = () => {
+    if (this.props.pending) this.props.loadMutationsData();
+  };
 
   updateWidth = () => {
     if (this.container) {
@@ -276,12 +285,16 @@ MutationsPanel.defaultProps = {
   visible: true,
   commonRangeY: null,
 };
-const mapDispatchToProps = (dispatch) => ({});
+const mapDispatchToProps = (dispatch) => ({
+  loadMutationsData: () => dispatch(mutationsActions.loadMutationsData()),
+});
 const mapStateToProps = (state) => ({
   genomeLength: state.Settings.genomeLength,
   zoomedByCmd: state.Settings.zoomedByCmd,
   domains: state.Settings.domains,
   chromoBins: state.Settings.chromoBins,
+  pending: state.Mutations.pending,
+  loadingPercentage: state.Mutations.loadingPercentage,
 });
 export default connect(
   mapStateToProps,
