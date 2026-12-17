@@ -19,6 +19,8 @@ import {
 export const GDC_TOKEN_STORAGE_KEY = "gos.gdcToken";
 export const ALIGNMENT_ROLES = ["tumor", "normal", "tumorRna", "normalRna"];
 
+// GDC tokens stop working 30 days after they are issued.
+const TOKEN_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const DEFAULT_MANIFEST_FILENAME = "alignments.json";
 const DEFAULT_VISIBILITY_WINDOW = 5000;
 const GDC_FILE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -30,18 +32,26 @@ export function isPlausibleGdcToken(token) {
 
 export function getGdcToken() {
   try {
-    return window.sessionStorage.getItem(GDC_TOKEN_STORAGE_KEY) || null;
+    const { token, savedAt } =
+      JSON.parse(window.localStorage.getItem(GDC_TOKEN_STORAGE_KEY)) || {};
+    if (!token) return null;
+    if (Date.now() - savedAt < TOKEN_MAX_AGE_MS) return token;
+    clearGdcToken();
+    return null;
   } catch (err) {
     return null;
   }
 }
 
 export function setGdcToken(token) {
-  window.sessionStorage.setItem(GDC_TOKEN_STORAGE_KEY, token);
+  window.localStorage.setItem(
+    GDC_TOKEN_STORAGE_KEY,
+    JSON.stringify({ token, savedAt: Date.now() })
+  );
 }
 
 export function clearGdcToken() {
-  window.sessionStorage.removeItem(GDC_TOKEN_STORAGE_KEY);
+  window.localStorage.removeItem(GDC_TOKEN_STORAGE_KEY);
 }
 
 // Checks a token against GDC by fetching one file's header through the proxy.
@@ -74,7 +84,7 @@ export class GdcSliceAlignmentSource {
     this.tokenRequired = config.tokenRequired !== false;
   }
 
-  // The visitor's own GDC token, kept for the browser session only.
+  // The visitor's own GDC token, remembered in this browser only.
   getToken() {
     return getGdcToken();
   }

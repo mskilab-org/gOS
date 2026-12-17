@@ -833,7 +833,7 @@
       "unreachable": "The token could not be checked right now. Try again in a moment.",
       "load-file": "Load token file",
       "invalid": "That does not look like a GDC token. Paste the full contents of the downloaded token file.",
-      "privacy": "The token is kept in this browser tab only and is cleared when the tab closes. It is sent only when requesting reads.",
+      "privacy": "The token is remembered in this browser for up to 30 days, so on a shared computer use Forget GDC token when you finish. It is sent only when requesting reads.",
       "forget": "Forget GDC token"
     },
     "igv-panel": {

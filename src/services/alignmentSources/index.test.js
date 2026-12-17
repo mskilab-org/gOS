@@ -4,7 +4,9 @@ import axios from "axios";
 import { getAlignmentSource } from "./index";
 import {
   GDC_TOKEN_STORAGE_KEY,
+  getGdcToken,
   isPlausibleGdcToken,
+  setGdcToken,
   verifyGdcToken,
 } from "./GdcSliceAlignmentSource";
 import { repositoryFactory, registerRepository } from "../repositories";
@@ -23,7 +25,7 @@ describe("alignment sources", () => {
     axios.get.mockReset();
     const store = new Map();
     global.window = {
-      sessionStorage: {
+      localStorage: {
         getItem: (key) => (store.has(key) ? store.get(key) : null),
         setItem: (key, value) => store.set(key, value),
         removeItem: (key) => store.delete(key),
@@ -63,8 +65,8 @@ describe("alignment sources", () => {
     });
   });
 
-  it("sends the visitor's session token when one has been stored", async () => {
-    window.sessionStorage.setItem(GDC_TOKEN_STORAGE_KEY, "tok");
+  it("sends the visitor's token when one has been stored", async () => {
+    setGdcToken("tok");
     axios.get.mockResolvedValue({
       status: 200,
       headers: { "content-type": "application/json" },
@@ -77,10 +79,33 @@ describe("alignment sources", () => {
 });
 
 describe("GDC token helpers", () => {
+  beforeEach(() => {
+    const store = new Map();
+    global.window = {
+      localStorage: {
+        getItem: (key) => (store.has(key) ? store.get(key) : null),
+        setItem: (key, value) => store.set(key, value),
+        removeItem: (key) => store.delete(key),
+      },
+    };
+  });
+
   it("accepts token-shaped strings and rejects fragments or pasted prose", () => {
     expect(isPlausibleGdcToken("a".repeat(500))).toBe(true);
     expect(isPlausibleGdcToken("short")).toBe(false);
     expect(isPlausibleGdcToken("my token is " + "a".repeat(500))).toBe(false);
+  });
+
+  it("remembers a token between visits and drops it after 30 days", () => {
+    const day = 24 * 60 * 60 * 1000;
+    const now = jest.spyOn(Date, "now").mockReturnValue(0);
+    setGdcToken("tok");
+    now.mockReturnValue(29 * day);
+    expect(getGdcToken()).toBe("tok");
+    now.mockReturnValue(31 * day);
+    expect(getGdcToken()).toBeNull();
+    expect(window.localStorage.getItem(GDC_TOKEN_STORAGE_KEY)).toBeNull();
+    now.mockRestore();
   });
 
   it("checks a token by fetching a header through the proxy", async () => {
