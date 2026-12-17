@@ -10,11 +10,14 @@ import i18n from "./i18n";
 import en_US from "antd/lib/locale/en_US";
 import AppHolder from "./commonStyle";
 import { siteConfig } from "./settings";
+import { installOpenVersionFallback } from "./services/controlledAccess";
 import Topbar from "./containers/topbar/topbar";
 import UserSignInModal from "./components/userSignInModal";
 import "./global.css";
 
 const { Content, Footer } = Layout;
+
+installOpenVersionFallback();
 
 function App() {
   return (

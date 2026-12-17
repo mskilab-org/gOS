@@ -20,6 +20,7 @@ jest.mock("antd", () => ({
 jest.mock("@ant-design/icons", () => ({ LoadingOutlined: "loading" }));
 jest.mock("./topbar.style", () => "div");
 jest.mock("./signInButton", () => "sign-in");
+jest.mock("../../components/controlledAccessButton", () => "controlled-access");
 jest.mock("../../assets/images/logo.png", () => "logo");
 jest.mock("../../settings", () => ({ siteConfig: { siteName: "gOS" } }));
 jest.mock("../../helpers/field", () => ({

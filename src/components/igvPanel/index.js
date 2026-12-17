@@ -27,6 +27,7 @@ import {
   clearGdcToken,
   verifyGdcToken,
 } from "../../services/alignmentSources/GdcSliceAlignmentSource";
+import { isControlled, unlock } from "../../services/controlledAccess";
 
 const { updateDomains } = settingsActions;
 
@@ -67,6 +68,13 @@ export class IgvPanel extends Component {
 
   // Rejects (and stores nothing) when GDC turns the token down.
   handleTokenSubmit = async (token) => {
+    const { dataset } = this.props;
+    if (isControlled(dataset)) {
+      // The same token unlocks the dataset's other controlled files.
+      await unlock(dataset, token);
+      window.location.reload();
+      return;
+    }
     const readsUrl = Object.values(this.props.trackOptions || {})[0]?.url;
     if (readsUrl) {
       await verifyGdcToken(readsUrl, token);
@@ -186,7 +194,7 @@ export class IgvPanel extends Component {
                     onClick={() => this.toggleVisibility(!visible)}
                   />
                 </Tooltip>
-                {auth?.present && (
+                {auth?.present && !isControlled(this.props.dataset) && (
                   <Button type="link" size="small" onClick={this.handleTokenForget}>
                     {t("components.gdc-token-prompt.forget")}
                   </Button>

@@ -821,20 +821,31 @@
         }
       }
     },
+    "controlled-access": {
+      "locked": "Open data only",
+      "locked-tooltip": "Only mutations in GDC's open files are shown. Use a GDC token to see everything.",
+      "unlocking": "Unlocking",
+      "unlocked": "Controlled data",
+      "continue": "Continue with open data",
+      "lock-title": "Lock controlled data?",
+      "lock-description": "This browser forgets your GDC token.",
+      "lock": "Lock",
+      "lock-failed": "The controlled data could not be locked. Try again in a moment."
+    },
     "gdc-token-prompt": {
-      "title": "A GDC token is needed to view reads",
-      "description": "Reads for this dataset are controlled-access and are fetched from the NCI Genomic Data Commons with your own token. Log in to the GDC portal, open your username menu and choose Download Token.",
+      "title": "Use your GDC token to see controlled data",
+      "description": "Full mutation lists, rearrangements, coverage, signatures and reads are controlled-access. They open with a token from an account that has dbGaP access to TCGA. Log in to the GDC portal, open your username menu and choose Download Token.",
       "portal-link": "Open the GDC portal",
       "placeholder": "Paste your GDC token",
       "submit": "Use token",
       "checking": "Checking token",
       "checking-detail": "Checking your token with GDC. This takes about 10 seconds.",
-      "accepted": "GDC token accepted. Reads take a few seconds to load for each view.",
-      "refused": "GDC refused this token for this case. It may have expired, or your account may not have dbGaP access to TCGA.",
+      "accepted": "GDC token accepted.",
+      "refused": "GDC refused this token. It may have expired, or your account may not have dbGaP access to TCGA.",
       "unreachable": "The token could not be checked right now. Try again in a moment.",
       "load-file": "Load token file",
       "invalid": "That does not look like a GDC token. Paste the full contents of the downloaded token file.",
-      "privacy": "The token is remembered in this browser for up to 30 days, so on a shared computer use Forget GDC token when you finish. It is sent only when requesting reads.",
+      "privacy": "The token is remembered in this browser for up to 30 days, so forget it when you finish on a shared computer. It is sent only to check your access with GDC and to request reads.",
       "forget": "Forget GDC token"
     },
     "igv-panel": {

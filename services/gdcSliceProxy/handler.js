@@ -9,6 +9,11 @@
  *       -> htsget ticket pointing at /slice below
  *   GET /slice/<gdc file id>?region=chr7:100-200
  *       -> the BAM slice, fetched from GDC with the caller's token
+ *   GET /session
+ *       -> checks the token against one controlled-access file and, if GDC
+ *          accepts it, sets the cookies that unlock the site's locked files
+ *   GET /session/end
+ *       -> clears those cookies
  *
  * Limits are enforced here, not trusted to the client: region width, bytes
  * per slice, request time and concurrent requests. Only api.gdc.cancer.gov is
@@ -133,6 +138,9 @@ function createHandler(options = {}) {
   const allowedOrigins = options.allowedOrigins || [];
   const fallbackToken = options.fallbackToken || null; // local development only
   const fetchSlice = options.fetchSlice || fetchGdcSlice;
+  // { fileId, createCookies, endCookies }: what to check a token against, and
+  // the cookies that grant and withdraw access.
+  const session = options.session || null;
   const headerCache = new Map();
   let inFlight = 0;
 
@@ -165,6 +173,17 @@ function createHandler(options = {}) {
     }
   }
 
+  async function header(fileId, token) {
+    const key = crypto.createHash("sha256").update(`${fileId}:${token}`).digest("hex");
+    let body = headerCache.get(key);
+    if (!body) {
+      body = await slice(fileId, HEADER_REGION, token);
+      if (headerCache.size >= limits.maxCachedHeaders) headerCache.clear();
+      headerCache.set(key, body);
+    }
+    return body;
+  }
+
   // request: { method, path, query (object), headers (lower-cased keys), baseUrl }
   return async function handle(request) {
     const cors = corsHeaders(request.headers.origin);
@@ -174,6 +193,28 @@ function createHandler(options = {}) {
       }
       if (request.method !== "GET") {
         throw new ProxyError(405, "MethodNotAllowed", "Only GET is supported");
+      }
+      if (session && request.path === "/session/end") {
+        return {
+          status: 204,
+          headers: { "Cache-Control": "no-store", ...cors },
+          cookies: session.endCookies(),
+          body: Buffer.alloc(0),
+        };
+      }
+      if (session && request.path === "/session") {
+        const token = request.headers["x-auth-token"];
+        if (!token) {
+          throw new ProxyError(401, "InvalidAuthentication", "A GDC token is required");
+        }
+        // Always ask GDC: a cached answer could outlive the token.
+        await slice(session.fileId, HEADER_REGION, token);
+        return {
+          status: 204,
+          headers: { "Cache-Control": "no-store", ...cors },
+          cookies: await session.createCookies(),
+          body: Buffer.alloc(0),
+        };
       }
       const route = /^\/(htsget\/reads|slice)\/([^/]+)$/.exec(request.path);
       if (!route || !FILE_ID.test(route[2])) {
@@ -217,13 +258,7 @@ function createHandler(options = {}) {
 
       let body;
       if (query.header) {
-        const key = crypto.createHash("sha256").update(`${fileId}:${token}`).digest("hex");
-        body = headerCache.get(key);
-        if (!body) {
-          body = await slice(fileId, HEADER_REGION, token);
-          if (headerCache.size >= limits.maxCachedHeaders) headerCache.clear();
-          headerCache.set(key, body);
-        }
+        body = await header(fileId, token);
       } else {
         body = await slice(fileId, validateRegion(query.region, limits), token);
       }

@@ -79,7 +79,8 @@ export class GdcTokenPrompt extends Component {
           </a>
         </Typography.Text>
         <Space>
-          <Input.Password
+          {/* Not a password field: browsers would fill in a saved login. */}
+          <Input
             aria-label={t("components.gdc-token-prompt.placeholder")}
             placeholder={t("components.gdc-token-prompt.placeholder")}
             value={value}
@@ -87,7 +88,8 @@ export class GdcTokenPrompt extends Component {
             onPressEnter={() => this.submit(value)}
             autoComplete="off"
             disabled={checking}
-            style={{ width: 320 }}
+            spellCheck={false}
+            style={{ width: 320, WebkitTextSecurity: value ? "disc" : "none" }}
           />
           <Button
             type="primary"

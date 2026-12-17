@@ -6,6 +6,7 @@ import { Flex, Layout, Space, Spin, Select, Avatar, Progress, Typography } from 
 import { LoadingOutlined } from "@ant-design/icons";
 import TopbarWrapper from "./topbar.style";
 import SignInButton from "./signInButton";
+import ControlledAccessButton from "../../components/controlledAccessButton";
 import CaseSignedOutLabel from "../../components/caseSignedOutLabel";
 import { siteConfig } from "../../settings";
 import logo from "../../assets/images/logo.png";
@@ -303,6 +304,7 @@ export class Topbar extends Component {
                           />
                         ))}
                     </div>
+                    <ControlledAccessButton dataset={this.props.dataset} />
                     <SignInButton />
                   </Space>
                 </div>
