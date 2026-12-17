@@ -10,8 +10,12 @@ describe("isMissingDataError", () => {
     expect(isMissingDataError({ response: { status: 404 } })).toBe(true);
   });
 
+  it("treats a locked controlled-access file as unavailable", () => {
+    expect(isMissingDataError({ response: { status: 403 } })).toBe(true);
+  });
+
   it.each([
-    ["authorization failure", { response: { status: 403 } }],
+    ["sign-in failure", { response: { status: 401 } }],
     ["server failure", { response: { status: 500 } }],
     ["network failure", new Error("Network Error")],
     ["decode failure", new TypeError("Invalid data")],

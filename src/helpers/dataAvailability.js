@@ -1,5 +1,6 @@
 export function isMissingDataError(error) {
-  return error?.response?.status === 404;
+  // This site answers 403 for controlled-access files until they are unlocked.
+  return [403, 404].includes(error?.response?.status);
 }
 
 export function isMissingDataResponse(response) {
