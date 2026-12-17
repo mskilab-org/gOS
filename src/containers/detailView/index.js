@@ -12,6 +12,7 @@ import PopulationTab from "../../tabs/populationTab";
 import SageQcTab from "../../tabs/sageQcTab";
 import BinQCTab from "../../tabs/binQCTab";
 import SignaturesTab from "../../tabs/signaturesTab";
+import ExpressionTab from "../../tabs/expressionTab";
 import settingsActions from "../../redux/settings/actions";
 import { getSourceCaseIdentity } from "../../helpers/browseScope";
 import { getCurrentUserId, userAuthRepository } from "../../helpers/userAuth";
@@ -107,8 +108,9 @@ export class DetailView extends Component {
       4: <SageQcTab />,
       5: <BinQCTab />,
       6: <SignaturesTab />,
+      7: <ExpressionTab />,
     };
-    let tabsOrder = [0, 1, 2, 3, 4, 5, 6];
+    let tabsOrder = [0, 1, 2, 3, 4, 5, 6, 7];
     return (
       <Wrapper>
         <Skeleton active loading={loading}>

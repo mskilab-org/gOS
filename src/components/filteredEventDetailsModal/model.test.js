@@ -15,6 +15,7 @@ describe("filtered event details tabs", () => {
       FILTERED_EVENT_DETAILS_TABS.PLOTS,
       FILTERED_EVENT_DETAILS_TABS.ALTERATION,
       FILTERED_EVENT_DETAILS_TABS.VARIANT_QC,
+      FILTERED_EVENT_DETAILS_TABS.EXPRESSION,
     ]);
     expect(FILTERED_EVENT_DETAILS_LEGACY_TAB_ALIASES).toEqual({
       detail: FILTERED_EVENT_DETAILS_TABS.ALTERATION,
@@ -28,6 +29,7 @@ describe("filtered event details tabs", () => {
     ["tracks", "plots"],
     ["plots", "plots"],
     ["variantQc", "variantQc"],
+    ["expression", "expression"],
     [undefined, "alteration"],
     ["unknown", "alteration"],
   ])("normalizes %p to %s", (viewMode, expectedTab) => {

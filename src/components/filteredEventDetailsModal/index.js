@@ -7,6 +7,7 @@ import Wrapper from "./index.style";
 
 import TracksModal from "../tracksModal";
 import AlterationCard from "../alterationCard";
+import EventExpression from "../expressionPanel/eventExpression";
 import { withTranslation } from "react-i18next";
 import { roleColorMap } from "../../helpers/utility";
 import {
@@ -154,6 +155,10 @@ export class FilteredEventDetailsModal extends Component {
           showIcon
         />
       );
+    }
+
+    if (tab === FILTERED_EVENT_DETAILS_TABS.EXPRESSION) {
+      return <EventExpression record={record} />;
     }
 
     return (

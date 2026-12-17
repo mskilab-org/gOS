@@ -29,6 +29,7 @@ const baseState = () => ({
   Ppfit: missingSource(),
   Snvplicity: missingSource(),
   SignatureStatistics: missingSource(),
+  Expression: missingSource(),
 });
 
 describe("sourceKeepsTabEnabled", () => {
@@ -60,6 +61,7 @@ describe("detail tab availability", () => {
       4: false,
       5: false,
       6: false,
+      7: false,
     });
   });
 
@@ -141,6 +143,7 @@ describe("firstEnabledDetailTab", () => {
         4: false,
         5: false,
         6: false,
+        7: false,
       })
     ).toBeNull();
   });

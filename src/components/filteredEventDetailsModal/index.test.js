@@ -20,6 +20,7 @@ jest.mock("@ant-design/icons", () => ({ LeftOutlined: "LeftOutlined", RightOutli
 jest.mock("./reviewShortcuts", () => ({ getReviewShortcutAction: jest.fn() }));
 jest.mock("../tracksModal", () => "TracksModal");
 jest.mock("../alterationCard", () => "AlterationCard");
+jest.mock("../expressionPanel/eventExpression", () => "EventExpression");
 jest.mock("../../helpers/utility", () => ({
   roleColorMap: () => ({ oncogenic: "red", resistance: "blue" }),
 }));
@@ -95,11 +96,13 @@ describe("FilteredEventDetailsModal", () => {
       "plots",
       "alteration",
       "variantQc",
+      "expression",
     ]);
     expect(tabs.props.items.map(({ label }) => label.props.children.props.children)).toEqual([
       "components.filtered-event-details-modal.tabs.plots",
       "components.filtered-event-details-modal.tabs.alteration",
       "components.filtered-event-details-modal.tabs.variantQc",
+      "components.filtered-event-details-modal.tabs.expression",
     ]);
 
     const plotsContent = tabs.props.items.find(
@@ -354,7 +357,8 @@ describe("FilteredEventDetailsModal", () => {
     getReviewShortcutAction.mockReturnValue("nextTab"); modal.handleReviewKeyDown(event);
     expect(modal.state.activeTab).toBe("alteration");
     modal.handleReviewKeyDown(event); expect(modal.state.activeTab).toBe("variantQc");
-    modal.handleReviewKeyDown(event); expect(modal.state.activeTab).toBe("variantQc");
+    modal.handleReviewKeyDown(event); expect(modal.state.activeTab).toBe("expression");
+    modal.handleReviewKeyDown(event); expect(modal.state.activeTab).toBe("expression");
   });
 
   it("toggles the latest controlled values with u/i and ignores held keys", () => {

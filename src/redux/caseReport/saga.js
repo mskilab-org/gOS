@@ -17,6 +17,7 @@ import signatureStatisticsActions from "../signatureStatistics/actions";
 import igvActions from "../igv/actions";
 import highlightsActions from "../highlights/actions";
 import snvplicityActions from "../snvplicity/actions";
+import expressionActions from "../expression/actions";
 import interpretationsActions from "../interpretations/actions";
 import { cancelAllRequests, getCancelToken } from "../../helpers/cancelToken";
 import { qcEvaluator } from "../../helpers/metadata";
@@ -101,6 +102,7 @@ function* followUpFetchCaseReportSuccess(action) {
     igvActions.FETCH_IGV_DATA_REQUEST,
     highlightsActions.FETCH_HIGHLIGHTS_DATA_REQUEST,
     snvplicityActions.FETCH_SNVPLICITY_DATA_REQUEST,
+    expressionActions.FETCH_EXPRESSION_REQUEST,
   ];
 
   yield all(actionTypes.map((type) => put({ type })));

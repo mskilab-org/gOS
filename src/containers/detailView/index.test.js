@@ -25,6 +25,7 @@ jest.mock("../../tabs/populationTab", () => "PopulationTab");
 jest.mock("../../tabs/sageQcTab", () => "SageQcTab");
 jest.mock("../../tabs/binQCTab", () => "BinQCTab");
 jest.mock("../../tabs/signaturesTab", () => "SignaturesTab");
+jest.mock("../../tabs/expressionTab", () => "ExpressionTab");
 jest.mock("./index.style", () => "Wrapper");
 jest.mock("../../helpers/field", () => class Field {});
 jest.mock("../../helpers/userAuth", () => ({

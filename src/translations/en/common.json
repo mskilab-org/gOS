@@ -441,7 +441,8 @@
         "tab3": "Population View",
         "tab4": "Variant QC",
         "tab5": "Purity-Ploidy Fit",
-        "tab6": "Signatures"
+        "tab6": "Signatures",
+        "tab7": "Expression"
       }
     },
     "detail-error-view": {
@@ -956,6 +957,21 @@
       "methylation-intensity-coverage-y-axis-title": "Est. CN ↑",
       "methylation-intensity-coverage-y-axis2-title": "↑ Count"
     },
+    "expression-panel": {
+      "gene": "Gene",
+      "type": "Type",
+      "median": "{{tumorType}} (median)",
+      "z": "Z-score",
+      "pct-type": "Percentile in {{tumorType}}",
+      "within": "Within {{tumorType}}",
+      "across": "Across tumor types",
+      "tumor-type": "Tumor type",
+      "median-label": "{{tumorType}} median",
+      "axis-rna": "{{name}} RNA, log2(TPM + 1)",
+      "axis-protein": "{{name}} protein, normalized RPPA",
+      "no-data": "No RNA or protein data for {{gene}} in this case",
+      "load-error": "The expression data could not be loaded"
+    },
     "filtered-event-details-modal": {
       "navigation": "Variant navigation",
       "previous": "Previous",
@@ -970,7 +986,8 @@
       "tabs": {
         "alteration": "Alteration",
         "plots": "Plots",
-        "variantQc": "Variant QC"
+        "variantQc": "Variant QC",
+        "expression": "Expression"
       },
       "loading": "Loading event details...",
       "no-selection": "No alteration selected"

@@ -2,6 +2,7 @@ export const FILTERED_EVENT_DETAILS_TABS = Object.freeze({
   ALTERATION: "alteration",
   PLOTS: "plots",
   VARIANT_QC: "variantQc",
+  EXPRESSION: "expression",
 });
 
 export const FILTERED_EVENT_DETAILS_LEGACY_TAB_ALIASES = Object.freeze({
@@ -13,6 +14,7 @@ export const FILTERED_EVENT_DETAILS_TAB_ORDER = Object.freeze([
   FILTERED_EVENT_DETAILS_TABS.PLOTS,
   FILTERED_EVENT_DETAILS_TABS.ALTERATION,
   FILTERED_EVENT_DETAILS_TABS.VARIANT_QC,
+  FILTERED_EVENT_DETAILS_TABS.EXPRESSION,
 ]);
 
 export function normalizeFilteredEventDetailsTab(viewMode) {
