@@ -38,7 +38,12 @@ export default function appReducer(state = initState, action) {
         size: null,
       };
     case actions.FETCH_MUTATIONS_DATA_AVAILABLE:
-      return { ...state, pending: true, size: action.size };
+      return {
+        ...state,
+        pending: true,
+        filename: action.filename,
+        size: action.size,
+      };
     case actions.LOAD_MUTATIONS_DATA:
       return { ...state, pending: false };
     case actions.FETCH_MUTATIONS_DATA_REQUEST_LOADING:

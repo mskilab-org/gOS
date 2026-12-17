@@ -8,6 +8,7 @@ import mutationsSaga from "./saga";
 import { createProgressChannel } from "../../helpers/progressChannel";
 
 jest.mock("../../helpers/utility", () => ({ dataToGenome: (data) => data }));
+jest.mock("../../helpers/mutationsTable", () => class MutationsTable {});
 jest.mock("../../helpers/progressChannel", () => ({ createProgressChannel: jest.fn() }));
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -44,8 +45,9 @@ describe("mutations loading", () => {
   });
 
   it("downloads only once the track asks, and stops when another case opens", async () => {
-    jest.spyOn(axios, "head").mockResolvedValue({
-      headers: { "x-amz-meta-uncompressed-size": "2000" },
+    jest.spyOn(axios, "head").mockImplementation(async (url) => {
+      if (url.endsWith(".arrow")) throw { response: { status: 404 } };
+      return { headers: { "x-amz-meta-uncompressed-size": "2000" } };
     });
     dispatch(actions.fetchMutationsData());
     await settle();
@@ -66,6 +68,18 @@ describe("mutations loading", () => {
     downloads[1].emit({ response: { data: "genome" } });
     downloads[1].emit(END);
     expect(state.Mutations).toMatchObject({ data: "genome", loading: false, pending: false });
+  });
+
+  it("prefers the Arrow file and asks for it as binary", async () => {
+    const head = jest.spyOn(axios, "head").mockResolvedValue({ headers: {} });
+    dispatch(actions.fetchMutationsData());
+    await settle();
+    dispatch(actions.loadMutationsData());
+    expect(head).toHaveBeenCalledTimes(1);
+    expect(downloads[0].config).toMatchObject({
+      url: "d/C1/mutations.arrow",
+      responseType: "arraybuffer",
+    });
   });
 
   it("never asks for a file that is locked or absent", async () => {

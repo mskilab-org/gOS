@@ -18,7 +18,11 @@ import {
   CLICK_PADDING,
   TOOLTIP,
 } from "./constants";
-import { prepareIntervalData } from "./dataTransformer";
+import {
+  findNearestIndex,
+  maxYInDomain,
+  prepareIntervalData,
+} from "./dataTransformer";
 
 const { updateDomains, updateHoveredLocation } = settingsActions;
 
@@ -74,10 +78,8 @@ class MutationsPlotWebGL extends Component {
       height,
       commonYScale,
       defaultDomain,
-      genome,
       commonRangeY,
     } = this.props;
-    const { intervals } = genome;
     let stageWidth = width - 2 * MARGINS.gapX;
     let stageHeight = height - 3 * MARGINS.gap;
     let panelWidth =
@@ -85,9 +87,6 @@ class MutationsPlotWebGL extends Component {
     let panelHeight = stageHeight;
 
     this.panels = domains.map((domain, index) => {
-      let filteredIntervals = intervals.filter(
-        (d) => d.startPlace <= domain[1] && d.endPlace >= domain[0]
-      );
       const xScale = d3.scaleLinear().domain(domain).range([0, panelWidth]);
       let offset = index * (panelWidth + MARGINS.gapX);
 
@@ -110,7 +109,6 @@ class MutationsPlotWebGL extends Component {
         .on("zoom", (event) => this.zooming(event, index))
         .on("end", (event) => this.zoomEnded(event, index));
 
-      let intervalMax = d3.max(filteredIntervals, (d) => d.y);
       let offsetPerc = 2;
       let yScale = commonRangeY
         ? d3
@@ -120,7 +118,10 @@ class MutationsPlotWebGL extends Component {
             .clamp(true)
         : d3
             .scaleLinear()
-            .domain([0, intervalMax + offsetPerc])
+            .domain([
+              0,
+              maxYInDomain(this.getIntervalData().columns, domain) + offsetPerc,
+            ])
             .range([panelHeight, 0])
             .nice();
 
@@ -134,7 +135,6 @@ class MutationsPlotWebGL extends Component {
         yScale,
         panelGenomeScale,
         offset,
-        intervals: filteredIntervals,
       };
     });
 
@@ -445,31 +445,17 @@ class MutationsPlotWebGL extends Component {
 
   findNearestInterval(panelIndex, mouseX, mouseY) {
     const panel = this.panels[panelIndex];
-    if (!panel || !panel.intervals) return null;
+    if (!panel) return null;
 
-    const { genome } = this.props;
-    const allIntervals = genome.intervals;
-
-    const hitRadius = INTERACTION.HIT_RADIUS;
-    let nearest = null;
-    let nearestIndex = -1;
-    let minDist = hitRadius;
-
-    panel.intervals.forEach((interval) => {
-      // -1 offset to match WebGL rendering alignment (see dataTransformer.js)
-      const x = panel.xScale(Math.floor((interval.startPlace + interval.endPlace) / 2) - 1);
-      const y = panel.yScale(interval.y);
-      const dist = Math.sqrt((x - mouseX) ** 2 + (y - mouseY) ** 2);
-
-      if (dist < minDist) {
-        minDist = dist;
-        nearest = interval;
-        // Find index in the original intervals array (used by WebGL buffer)
-        nearestIndex = allIntervals.indexOf(interval);
-      }
-    });
-
-    return { interval: nearest, index: nearestIndex };
+    const { columns } = this.getIntervalData();
+    const index = findNearestIndex(
+      columns,
+      panel,
+      mouseX,
+      mouseY,
+      INTERACTION.HIT_RADIUS
+    );
+    return { interval: index < 0 ? null : columns.getInterval(index), index };
   }
 
   updateTooltip(visible, x, y, text, shapeId) {
