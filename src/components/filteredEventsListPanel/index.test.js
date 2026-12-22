@@ -1533,14 +1533,14 @@ describe("FilteredEventsListPanel report selection", () => {
       "tier-3",
     ]);
 
-    const { props: rowCheckboxProps } = selectionColumn.render(null, records[1]);
+    const { props: rowCheckboxProps } = findElementByType(selectionColumn.render(null, records[1]), "Checkbox");
     rowCheckboxProps.onChange({ target: { checked: true } });
     expect(setSelectedEventUids).toHaveBeenLastCalledWith([
       "tier-1",
       "tier-2",
     ]);
 
-    const { props: uidlessCheckboxProps } = selectionColumn.render(null, records[3]);
+    const { props: uidlessCheckboxProps } = findElementByType(selectionColumn.render(null, records[3]), "Checkbox");
     expect(uidlessCheckboxProps.disabled).toBe(true);
     uidlessCheckboxProps.onChange({ target: { checked: true } });
     expect(setSelectedEventUids).toHaveBeenCalledTimes(2);

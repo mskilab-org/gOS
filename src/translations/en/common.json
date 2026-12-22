@@ -650,6 +650,7 @@
       "redo-columns-description": "Redo the last undone column change",
       "exclude-na-values": "Exclude NA values",
       "add-to-report": "Add To Report",
+      "variant-notes": "Variant notes available — open details",
       "export": {
         "notes": "Export Report",
         "error": "Error exporting notes",

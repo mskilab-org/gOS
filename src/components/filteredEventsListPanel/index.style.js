@@ -43,6 +43,29 @@ const Wrapper = styled.div`
     white-space: nowrap;
   }
 
+  .filtered-events-selection-cell {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .filtered-events-notes-indicator.ant-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #1677ff;
+    background: #e6f4ff;
+    border: 1px solid #91caff;
+  }
+
+  .filtered-events-notes-indicator.ant-btn:hover,
+  .filtered-events-notes-indicator.ant-btn:focus-visible {
+    color: #0958d9;
+    background: #bae0ff;
+    border-color: #1677ff;
+  }
+
   .filtered-events-detail-link.ant-btn {
     display: flex;
     justify-content: flex-start;

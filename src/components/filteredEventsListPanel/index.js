@@ -49,6 +49,7 @@ import getDefaultVisibleFilteredEventsColumnKeys, {
 import { applyColumnPins, moveColumnKey, orderMovableColumns } from "./columnOrder";
 import ColumnPinControl from "./columnPinControl";
 import ColumnTitle from "./columnTitle";
+import VariantNotesIndicator from "./variantNotesIndicator";
 import {
   equalColumnFilters,
   getColumnLayoutPersistencePatch,
@@ -864,13 +865,20 @@ export class FilteredEventsListPanel extends Component {
       fixed: "left",
       align: "center",
       render: (_, record) => (
-        <Checkbox
-          checked={this.isEventSelected(record)}
-          disabled={record?.uid == null}
-          onChange={(event) =>
-            this.handleCheckboxChange(record, event.target.checked)
-          }
-        />
+        <span className="filtered-events-selection-cell">
+          <Checkbox
+            checked={this.isEventSelected(record)}
+            disabled={record?.uid == null}
+            onChange={(event) =>
+              this.handleCheckboxChange(record, event.target.checked)
+            }
+          />
+          <VariantNotesIndicator
+            record={record}
+            onOpen={this.handleSelectFilteredEvent}
+            label={t("components.filtered-events-panel.variant-notes")}
+          />
+        </span>
       ),
     };
     const resizableColumns = makeColumnsResizable(
