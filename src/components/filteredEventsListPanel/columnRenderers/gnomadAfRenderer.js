@@ -16,7 +16,7 @@ export default class GnomadAfRenderer extends Component {
   };
 
   render() {
-    const { value, record } = this.props;
+    const { value, record, gnomadDataset } = this.props;
     const frequency = normalizeNumericFilterValue(value);
     if (frequency === undefined) {
       return (
@@ -28,7 +28,7 @@ export default class GnomadAfRenderer extends Component {
 
     const displayValue = `${(frequency * 100).toExponential(2)}%`;
     const variant = getGnomadVariant(record);
-    const href = getGnomadVariantUrl(record);
+    const href = getGnomadVariantUrl(record, gnomadDataset);
     if (!variant || !href) {
       return <span>{displayValue}</span>;
     }

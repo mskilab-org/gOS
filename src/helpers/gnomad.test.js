@@ -43,6 +43,34 @@ describe("gnomAD variant links", () => {
     );
   });
 
+  test("prefers the record's own gnomAD variant over Variant_g", () => {
+    const record = {
+      Variant_g: "1:109594671-109594671 GC>T",
+      gnomad_variant: "1-109594670-TG-T",
+    };
+
+    expect(getGnomadVariant(record)).toEqual({
+      chromosome: "1",
+      position: "109594670",
+      referenceAllele: "TG",
+      alternateAllele: "T",
+    });
+    expect(getGnomadVariantUrl(record, "gnomad_r3")).toBe(
+      "https://gnomad.broadinstitute.org/variant/1-109594670-TG-T?dataset=gnomad_r3",
+    );
+  });
+
+  test("falls back to Variant_g when the gnomAD variant is malformed", () => {
+    expect(
+      getGnomadVariantUrl({
+        Variant_g: "1:3329058-3329058 G>T",
+        gnomad_variant: "1-3329058",
+      }),
+    ).toBe(
+      "https://gnomad.broadinstitute.org/variant/1-3329058-G-T?dataset=gnomad_r2_1",
+    );
+  });
+
   test.each([
     null,
     {},

@@ -32,6 +32,21 @@ describe("GnomadAfRenderer", () => {
     expect(renderer.props.title).toBe("Click to open gnomAD.");
   });
 
+  test("links the record's own variant in the configured gnomAD dataset", () => {
+    const renderer = renderGnomadAf({
+      value: 0.001,
+      record: {
+        Variant_g: "1:109594671-109594671 GC>T",
+        gnomad_variant: "1-109594670-TG-T",
+      },
+      gnomadDataset: "gnomad_r3",
+    });
+
+    expect(renderer.props.children.props.href).toBe(
+      "https://gnomad.broadinstitute.org/variant/1-109594670-TG-T?dataset=gnomad_r3",
+    );
+  });
+
   test("keeps a frequency non-clickable when genomic alleles are unavailable", () => {
     const renderer = renderGnomadAf({
       value: 0.25,
