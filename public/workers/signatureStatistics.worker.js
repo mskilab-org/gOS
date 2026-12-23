@@ -53,11 +53,14 @@ self.onmessage = function (e) {
       Object.keys(signatures[type]).forEach((mode) => {
         tumorSignatureMetrics[type][mode] = getSignatureMetrics(
           signatures[type][mode],
+          signatureTitles,
           {
             markData: metadata[`sigprofiler_${type}_${mode}`],
             tumorType: metadata.tumor_type,
             format: mode === "fraction" ? ".1f" : ",",
             range: mode === "fraction" ? [0, 1] : null,
+            scaleX: "linear",
+            type: "histogram",
           }
         );
       });
