@@ -17,6 +17,8 @@ jest.mock("./utility", () => ({
   orderListViewFilters: [
     { id: 1, attribute: "pair", sort: "ascending" },
     { id: 7, attribute: "tmb", sort: "ascending" },
+    { id: 25, attribute: "specimen_date", sort: "ascending" },
+    { id: 26, attribute: "specimen_date", sort: "descending" },
   ],
 }));
 
@@ -118,6 +120,37 @@ describe("static case-report search", () => {
     expect(result.matchedRecords.map(({ tmb }) => tmb)).toEqual([3, 8, 12]);
     expect(result.pageRecords).toHaveLength(1);
     expect(result.pageRecords[0].tmb).toBe(8);
+  });
+
+  it("sorts by specimen_date ascending and descending with empty/NA values last", () => {
+    const datedRecords = [
+      { datasetId: "a", caseReportId: "c-na", pair: "P-NA", specimen_date: "NA" },
+      { datasetId: "a", caseReportId: "c-2025", pair: "P-2025", specimen_date: "2025-02-06" },
+      { datasetId: "a", caseReportId: "c-empty", pair: "P-EMPTY", specimen_date: "" },
+      { datasetId: "a", caseReportId: "c-2024", pair: "P-2024", specimen_date: "2024-06-01/2024-06-15" },
+      { datasetId: "a", caseReportId: "c-null", pair: "P-NULL", specimen_date: null },
+      { datasetId: "a", caseReportId: "c-2026", pair: "P-2026", specimen_date: "2026-04-23" },
+    ];
+
+    const asc = filterCaseReportRecords(datedRecords, { orderId: 25 }, fields);
+    expect(asc.map(({ caseReportId }) => caseReportId)).toEqual([
+      "c-2024",
+      "c-2025",
+      "c-2026",
+      "c-empty",
+      "c-na",
+      "c-null",
+    ]);
+
+    const desc = filterCaseReportRecords(datedRecords, { orderId: 26 }, fields);
+    expect(desc.map(({ caseReportId }) => caseReportId)).toEqual([
+      "c-2026",
+      "c-2025",
+      "c-2024",
+      "c-empty",
+      "c-na",
+      "c-null",
+    ]);
   });
 
   it("matches interpretations by source case ID when Pair is only a label", () => {

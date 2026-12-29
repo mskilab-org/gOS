@@ -90,6 +90,11 @@ const Wrapper = styled.div`
       display: inline-flex;
       align-items: center;
     }
+    .case-report-specimen-date {
+      font-size: 12px;
+      font-weight: 400;
+      color: rgba(0, 0, 0, 0.45);
+    }
     .metadata-header-actions > .ant-space-item {
       height: 32px;
       display: inline-flex;

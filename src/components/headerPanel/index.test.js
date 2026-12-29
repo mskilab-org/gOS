@@ -143,7 +143,7 @@ describe("HeaderPanel schema metadata", () => {
     const line = nodes.find((node) => node.props.className === "case-metadata-line");
     const children = React.Children.toArray(line.props.children);
     expect(children.map((node) => node.type)).toEqual(["span", "PrimarySiteSelect", "span"]);
-    expect(collectText(children)).toEqual(["Adenocarcinoma", "Intrahepatic cholangiocarcinoma"]);
+    expect(collectText(children)).toEqual(["CHOL — Adenocarcinoma", "Intrahepatic cholangiocarcinoma"]);
     expect(nodes.filter((node) => node.type === "PrimarySiteSelect")).toHaveLength(1);
     expect(nodes.some((node) => node.props.className === "ant-pro-page-container-extraContent")).toBe(false);
   });
@@ -172,7 +172,7 @@ describe("HeaderPanel schema metadata", () => {
     const children = React.Children.toArray(line.props.children);
     expect(children.map((node) => node.type)).toEqual(["span", "PrimarySiteSelect", "span"]);
     expect(collectText(children)).toEqual([
-      "Adenocarcinoma",
+      "CHOL — Adenocarcinoma",
       "Intrahepatic cholangiocarcinoma",
     ]);
   });

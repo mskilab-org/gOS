@@ -58,6 +58,14 @@ import {
 } from "../../helpers/browseScope";
 import { userAuthRepository } from "../../helpers/userAuth";
 
+import {
+  formatCaseTagline,
+  normalizeCaseText,
+} from "../../helpers/caseTagline";
+import {
+  formatSpecimenDate,
+  parseSpecimenDate,
+} from "../../helpers/specimenDate";
 const {
   applyFavoriteSearch,
   deleteFavoriteSearch,
@@ -1118,7 +1126,59 @@ export class ListView extends Component {
                           )}
 
                           <Row gutter={[16, 16]}>
-                            {records.map((d) => (
+                            {records.map((d) => {
+                              const tumorTypeText = normalizeCaseText(
+                                this.recordFieldValue(d, "tumor_type"),
+                              );
+                              const diseaseText = normalizeCaseText(
+                                this.recordFieldValue(d, "disease"),
+                              );
+                              const taglineText = formatCaseTagline(
+                                tumorTypeText,
+                                diseaseText,
+                              );
+                              const specimenDateText = formatSpecimenDate(
+                                parseSpecimenDate(
+                                  this.recordFieldValue(d, "specimen_date"),
+                                ),
+                              );
+                              const primarySiteText = normalizeCaseText(
+                                this.recordFieldValue(d, "primary_site"),
+                              );
+                              const tumorDetailsText = normalizeCaseText(
+                                this.recordFieldValue(d, "tumor_details"),
+                              );
+                              const metaLines = [
+                                taglineText && {
+                                  key: "tagline",
+                                  type: "primary",
+                                  className: "case-report-tagline",
+                                  text: taglineText,
+                                },
+                                specimenDateText && {
+                                  key: "specimen_date",
+                                  type: "secondary",
+                                  className: "case-report-specimen-date",
+                                  text: specimenDateText,
+                                },
+                                primarySiteText && {
+                                  key: "primary_site",
+                                  type: "secondary",
+                                  className: "case-report-primary-site",
+                                  text: snakeCaseToHumanReadable(
+                                    primarySiteText,
+                                  ),
+                                },
+                                tumorDetailsText && {
+                                  key: "tumor_details",
+                                  type: "secondary",
+                                  className: "case-report-tumor-details",
+                                  text: snakeCaseToHumanReadable(
+                                    tumorDetailsText,
+                                  ),
+                                },
+                              ].filter(Boolean);
+                              return (
                               <Col
                                 key={sourceCaseIdentityKey(d) || d.pair}
                                 className="gutter-row"
@@ -1189,20 +1249,14 @@ export class ListView extends Component {
                                           interpretationsCounts
                                         }
                                       />
-                                      {this.recordFieldValue(
-                                        d,
-                                        "tumor_type",
-                                      ) ? (
+                                      {tumorTypeText ? (
                                         <Avatar
                                           style={{
                                             backgroundColor: "#fde3cf",
                                             color: "#f56a00",
                                           }}
                                         >
-                                          {this.recordFieldValue(
-                                            d,
-                                            "tumor_type",
-                                          )}
+                                          {tumorTypeText}
                                         </Avatar>
                                       ) : null}
                                     </Space>
@@ -1309,55 +1363,18 @@ export class ListView extends Component {
                                 >
                                   <Meta
                                     title={
-                                      [
-                                        "disease",
-                                        "primary_site",
-                                        "tumor_details",
-                                      ].some(
-                                        (field) =>
-                                          this.recordFieldValue(d, field) !=
-                                          null,
-                                      ) && (
-                                        <Paragraph>
-                                          {this.recordFieldValue(
-                                            d,
-                                            "disease",
-                                          ) != null && (
-                                            <Text type="primary">
-                                              {this.recordFieldValue(
-                                                d,
-                                                "disease",
-                                              )}
+                                      metaLines.length > 0 && (
+                                        <Paragraph className="case-report-meta-summary">
+                                          {metaLines.map((line, index) => (
+                                            <Text
+                                              key={line.key}
+                                              type={line.type}
+                                              className={line.className}
+                                            >
+                                              {index > 0 && <br />}
+                                              {line.text}
                                             </Text>
-                                          )}
-                                          {this.recordFieldValue(
-                                            d,
-                                            "primary_site",
-                                          ) != null && (
-                                            <Text type="secondary">
-                                              <br />
-                                              {snakeCaseToHumanReadable(
-                                                this.recordFieldValue(
-                                                  d,
-                                                  "primary_site",
-                                                ),
-                                              )}
-                                            </Text>
-                                          )}
-                                          {this.recordFieldValue(
-                                            d,
-                                            "tumor_details",
-                                          ) != null && (
-                                            <Text type="secondary">
-                                              <br />
-                                              {snakeCaseToHumanReadable(
-                                                this.recordFieldValue(
-                                                  d,
-                                                  "tumor_details",
-                                                ),
-                                              )}
-                                            </Text>
-                                          )}
+                                          ))}
                                         </Paragraph>
                                       )
                                     }
@@ -1381,7 +1398,10 @@ export class ListView extends Component {
                                               </Divider>
                                               <Flex gap="2px" wrap="wrap">
                                                 {tag.children.map((child) => (
-                                                  <Text key={child.value} code>
+                                                  <Text
+                                                    key={child.value}
+                                                    code
+                                                  >
                                                     {child.label}
                                                   </Text>
                                                 ))}
@@ -1394,7 +1414,8 @@ export class ListView extends Component {
                                   />
                                 </CaseReportCard>
                               </Col>
-                            ))}
+                              );
+                            })}
                           </Row>
                           {records.length > 0 && (
                             <Row

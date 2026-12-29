@@ -26,6 +26,11 @@ import { datasetHasField } from "../../helpers/browseScope";
 import { isMyeloSeqReportStyle } from "../../helpers/reportStyle";
 import { getRawPrimarySite } from "../../helpers/primarySite";
 import { buildPatientLevelViewUrl } from "../../helpers/patientLevelView";
+import { formatCaseTagline } from "../../helpers/caseTagline";
+import {
+  formatSpecimenDate,
+  parseSpecimenDate,
+} from "../../helpers/specimenDate";
 import {
   valueFormat,
   hrdFields,
@@ -160,6 +165,10 @@ export class HeaderPanel extends Component {
     const ploidy = fieldValue("ploidy");
     const inferred_sex = fieldValue("inferred_sex");
     const disease = fieldValue("disease");
+    const tagline = formatCaseTagline(tumor_type, disease);
+    const specimenDateText = formatSpecimenDate(
+      parseSpecimenDate(fieldValue("specimen_date")),
+    );
     const primarySite = datasetHasField(dataset, "primary_site")
       ? getRawPrimarySite(metadata)
       : null;
@@ -472,7 +481,14 @@ export class HeaderPanel extends Component {
                       ) : null}
                       <div className="case-metadata-fields">
                         <div className="case-metadata-line">
-                          {disease != null && <span>{disease}</span>}
+                          {tagline != null && (
+                            <span className="case-report-tagline">{tagline}</span>
+                          )}
+                          {specimenDateText != null && (
+                            <span className="case-report-specimen-date">
+                              {specimenDateText}
+                            </span>
+                          )}
                           {isMyeloSeqReportStyle(dataset) ? (
                             <PrimarySiteSelect />
                           ) : primarySite && (

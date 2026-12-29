@@ -15,7 +15,10 @@ import {
 } from "./browseScope";
 import {
   normalizeSpecimenDateRangeFilter,
+  parseSpecimenDate,
+  specimenDateEndKey,
   specimenDateMatchesRangeFilter,
+  specimenDateSortKey,
 } from "./specimenDate";
 
 export const emptyInterpretationSummary = () => ({
@@ -347,11 +350,29 @@ export const filterCaseReportRecords = (
       ordering.attribute === "pair"
         ? getValueByPath(record, ordering.attribute)
         : recordFieldValue(record, ordering.attribute);
-    const result = compareNullable(
-      orderingValue(left),
-      orderingValue(right),
-      ordering.sort,
-    );
+    let result = 0;
+    if (ordering.attribute === "specimen_date") {
+      const leftParsed = parseSpecimenDate(orderingValue(left));
+      const rightParsed = parseSpecimenDate(orderingValue(right));
+      result = compareNullable(
+        specimenDateSortKey(leftParsed),
+        specimenDateSortKey(rightParsed),
+        ordering.sort,
+      );
+      if (result === 0 && leftParsed && rightParsed) {
+        result = compareNullable(
+          specimenDateEndKey(leftParsed),
+          specimenDateEndKey(rightParsed),
+          ordering.sort,
+        );
+      }
+    } else {
+      result = compareNullable(
+        orderingValue(left),
+        orderingValue(right),
+        ordering.sort,
+      );
+    }
     if (result !== 0) return result;
     return d3.ascending(
       sourceCaseIdentityKey(left) || left.pair,

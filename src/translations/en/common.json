@@ -544,6 +544,10 @@
           "short": "Pair",
           "full": "Pair"
         },
+        "specimen_date": {
+          "short": "Specimen Date",
+          "full": "Specimen Date"
+        },
         "tumor_median_coverage": {
           "shorter": "Coverage T/N",
           "short": "Coverage Tumor/Normal",

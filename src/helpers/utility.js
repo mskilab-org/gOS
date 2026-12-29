@@ -1008,6 +1008,7 @@ export const attributes = [
   "hrd.b1_score",
   "hrd.b2_score",
   "msisensor.score",
+  "specimen_date",
 ];
 
 const sorts = ["ascending", "descending"];
