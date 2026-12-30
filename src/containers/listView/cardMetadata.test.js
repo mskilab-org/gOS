@@ -118,9 +118,10 @@ const renderCards = ({ records, dataset, datasets }) => {
 };
 
 describe("ListView frontpage card tagline", () => {
-  it("concatenates tumor_type and disease into the card tagline and shows specimen_date when available", () => {
+  it("concatenates tumor_type and disease and shows specimen_date when displayStyle is longitudinal", () => {
     const dataset = {
       id: "ds-1",
+      displayStyle: "longitudinal",
       fields: [
         { id: "disease" },
         { id: "tumor_type" },
@@ -156,12 +157,63 @@ describe("ListView frontpage card tagline", () => {
       (node) => node.props?.className === "case-report-specimen-date",
     )[0];
 
+    expect(card.props.className).toContain("case-report-card-longitudinal");
     expect(extractText(taglineNode)).toBe("CHOL — Adenocarcinoma");
     expect(extractText(specimenDateNode)).toBe("2025-02-06");
   });
 
+  it("keeps stock prerelease disease-only card layout when displayStyle is default or omitted", () => {
+    const dataset = {
+      id: "ds-default",
+      fields: [
+        { id: "disease" },
+        { id: "tumor_type" },
+        { id: "specimen_date" },
+      ],
+    };
+    const [card] = renderCards({
+      dataset,
+      records: [
+        {
+          datasetId: "ds-default",
+          caseReportId: "CASE-DEFAULT",
+          pair: "CASE-DEFAULT",
+          tumor_type: "CHOL",
+          disease: "Adenocarcinoma",
+          specimen_date: "2025-02-06",
+        },
+      ],
+    });
+
+    const meta = findElements(
+      card,
+      (node) => node.type?.displayName === "Card.Meta",
+    )[0];
+    expect(card.props.className).toBe("case-report-card");
+    expect(
+      findElements(
+        meta.props.title,
+        (node) => node.props?.className === "case-report-tagline",
+      ),
+    ).toHaveLength(0);
+    expect(
+      findElements(
+        meta.props.title,
+        (node) => node.props?.className === "case-report-specimen-date",
+      ),
+    ).toHaveLength(0);
+    expect(
+      extractText(
+        findElements(
+          meta.props.title,
+          (node) => node.props?.className === "case-report-disease",
+        )[0],
+      ),
+    ).toBe("Adenocarcinoma");
+  });
+
   it("handles tumor_type-only, disease-only, and identical values without duplication", () => {
-    const tumorOnlyDataset = { id: "pcc", fields: [{ id: "tumor_type" }] };
+    const tumorOnlyDataset = { id: "pcc", displayStyle: "longitudinal", fields: [{ id: "tumor_type" }] };
     const [pccCard] = renderCards({
       dataset: tumorOnlyDataset,
       records: [
@@ -188,6 +240,7 @@ describe("ListView frontpage card tagline", () => {
 
     const bothDataset = {
       id: "dup",
+      displayStyle: "longitudinal",
       fields: [{ id: "disease" }, { id: "tumor_type" }],
     };
     const [dupCard, diseaseOnlyCard] = renderCards({
@@ -233,5 +286,42 @@ describe("ListView frontpage card tagline", () => {
         )[0],
       ),
     ).toBe("Glioblastoma");
+  });
+
+  it("resolves per-card displayStyle in All accessible datasets scope", () => {
+    const fields = [
+      { id: "disease" },
+      { id: "tumor_type" },
+      { id: "specimen_date" },
+    ];
+    const datasets = [
+      { id: "long-ds", displayStyle: "longitudinal", fields },
+      { id: "def-ds", fields },
+    ];
+    const [longCard, defCard] = renderCards({
+      dataset: { id: "__all__", isAllDatasets: true, fields },
+      datasets,
+      records: [
+        {
+          datasetId: "long-ds",
+          caseReportId: "C-1",
+          pair: "C-1",
+          tumor_type: "CHOL",
+          disease: "Adenocarcinoma",
+          specimen_date: "2025-02-06",
+        },
+        {
+          datasetId: "def-ds",
+          caseReportId: "C-2",
+          pair: "C-2",
+          tumor_type: "CHOL",
+          disease: "Adenocarcinoma",
+          specimen_date: "2025-02-06",
+        },
+      ],
+    });
+
+    expect(longCard.props.className).toContain("case-report-card-longitudinal");
+    expect(defCard.props.className).toBe("case-report-card");
   });
 });

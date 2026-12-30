@@ -53,6 +53,7 @@ import caseReportsActions from "../../redux/caseReports/actions";
 import {
   datasetHasField,
   getSourceScopedFieldValue,
+  resolveSourceDataset,
   sourceCaseIdentityKey,
   sourceDatasetHasField,
 } from "../../helpers/browseScope";
@@ -66,6 +67,7 @@ import {
   formatSpecimenDate,
   parseSpecimenDate,
 } from "../../helpers/specimenDate";
+import { isLongitudinalDisplayStyle } from "../../helpers/displayStyle";
 const {
   applyFavoriteSearch,
   deleteFavoriteSearch,
@@ -1127,21 +1129,29 @@ export class ListView extends Component {
 
                           <Row gutter={[16, 16]}>
                             {records.map((d) => {
+                              const sourceDataset = resolveSourceDataset(
+                                d,
+                                this.props.datasets,
+                                this.props.dataset,
+                              );
+                              const isLongitudinal =
+                                isLongitudinalDisplayStyle(sourceDataset);
                               const tumorTypeText = normalizeCaseText(
                                 this.recordFieldValue(d, "tumor_type"),
                               );
                               const diseaseText = normalizeCaseText(
                                 this.recordFieldValue(d, "disease"),
                               );
-                              const taglineText = formatCaseTagline(
-                                tumorTypeText,
-                                diseaseText,
-                              );
-                              const specimenDateText = formatSpecimenDate(
-                                parseSpecimenDate(
-                                  this.recordFieldValue(d, "specimen_date"),
-                                ),
-                              );
+                              const taglineText = isLongitudinal
+                                ? formatCaseTagline(tumorTypeText, diseaseText)
+                                : null;
+                              const specimenDateText = isLongitudinal
+                                ? formatSpecimenDate(
+                                    parseSpecimenDate(
+                                      this.recordFieldValue(d, "specimen_date"),
+                                    ),
+                                  )
+                                : null;
                               const primarySiteText = normalizeCaseText(
                                 this.recordFieldValue(d, "primary_site"),
                               );
@@ -1149,12 +1159,19 @@ export class ListView extends Component {
                                 this.recordFieldValue(d, "tumor_details"),
                               );
                               const metaLines = [
-                                taglineText && {
-                                  key: "tagline",
-                                  type: "primary",
-                                  className: "case-report-tagline",
-                                  text: taglineText,
-                                },
+                                isLongitudinal
+                                  ? taglineText && {
+                                      key: "tagline",
+                                      type: "primary",
+                                      className: "case-report-tagline",
+                                      text: taglineText,
+                                    }
+                                  : diseaseText && {
+                                      key: "disease",
+                                      type: "primary",
+                                      className: "case-report-disease",
+                                      text: diseaseText,
+                                    },
                                 specimenDateText && {
                                   key: "specimen_date",
                                   type: "secondary",
@@ -1188,7 +1205,11 @@ export class ListView extends Component {
                                 <CaseReportCard
                                   record={d}
                                   signOutEnabled={isSignOutEnabled(d, this.props.datasets)}
-                                  className="case-report-card"
+                                  className={
+                                    isLongitudinal
+                                      ? "case-report-card case-report-card-longitudinal"
+                                      : "case-report-card"
+                                  }
                                   styles={{
                                     body: {
                                       flex: 1,

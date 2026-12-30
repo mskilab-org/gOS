@@ -31,6 +31,7 @@ import {
   formatSpecimenDate,
   parseSpecimenDate,
 } from "../../helpers/specimenDate";
+import { isLongitudinalDisplayStyle } from "../../helpers/displayStyle";
 import {
   valueFormat,
   hrdFields,
@@ -165,10 +166,13 @@ export class HeaderPanel extends Component {
     const ploidy = fieldValue("ploidy");
     const inferred_sex = fieldValue("inferred_sex");
     const disease = fieldValue("disease");
-    const tagline = formatCaseTagline(tumor_type, disease);
-    const specimenDateText = formatSpecimenDate(
-      parseSpecimenDate(fieldValue("specimen_date")),
-    );
+    const isLongitudinal = isLongitudinalDisplayStyle(dataset);
+    const tagline = isLongitudinal
+      ? formatCaseTagline(tumor_type, disease)
+      : null;
+    const specimenDateText = isLongitudinal
+      ? formatSpecimenDate(parseSpecimenDate(fieldValue("specimen_date")))
+      : null;
     const primarySite = datasetHasField(dataset, "primary_site")
       ? getRawPrimarySite(metadata)
       : null;
@@ -481,13 +485,21 @@ export class HeaderPanel extends Component {
                       ) : null}
                       <div className="case-metadata-fields">
                         <div className="case-metadata-line">
-                          {tagline != null && (
-                            <span className="case-report-tagline">{tagline}</span>
-                          )}
-                          {specimenDateText != null && (
-                            <span className="case-report-specimen-date">
-                              {specimenDateText}
-                            </span>
+                          {isLongitudinal ? (
+                            <>
+                              {tagline != null && (
+                                <span className="case-report-tagline">
+                                  {tagline}
+                                </span>
+                              )}
+                              {specimenDateText != null && (
+                                <span className="case-report-specimen-date">
+                                  {specimenDateText}
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            disease != null && <span>{disease}</span>
                           )}
                           {isMyeloSeqReportStyle(dataset) ? (
                             <PrimarySiteSelect />

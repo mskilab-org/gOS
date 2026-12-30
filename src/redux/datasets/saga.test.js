@@ -77,13 +77,14 @@ describe("dataset schema normalization", () => {
     expect(normalized.kpiFields.map(({ id }) => id)).toEqual(["purity"]);
   });
 
-  it("preserves dataset report style configuration", () => {
+  it("preserves dataset reportStyle and displayStyle configuration", () => {
     const normalized = normalizeDataset(
-      { id: "myelo", reportStyle: "myeloseq" },
+      { id: "myelo", reportStyle: "myeloseq", displayStyle: "longitudinal" },
       settings,
     );
 
     expect(normalized.reportStyle).toBe("myeloseq");
+    expect(normalized.displayStyle).toBe("longitudinal");
   });
 
   it("allows an explicit empty schema to disable every default field", () => {

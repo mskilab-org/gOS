@@ -143,7 +143,7 @@ describe("HeaderPanel schema metadata", () => {
     const line = nodes.find((node) => node.props.className === "case-metadata-line");
     const children = React.Children.toArray(line.props.children);
     expect(children.map((node) => node.type)).toEqual(["span", "PrimarySiteSelect", "span"]);
-    expect(collectText(children)).toEqual(["CHOL — Adenocarcinoma", "Intrahepatic cholangiocarcinoma"]);
+    expect(collectText(children)).toEqual(["Adenocarcinoma", "Intrahepatic cholangiocarcinoma"]);
     expect(nodes.filter((node) => node.type === "PrimarySiteSelect")).toHaveLength(1);
     expect(nodes.some((node) => node.props.className === "ant-pro-page-container-extraContent")).toBe(false);
   });
@@ -172,9 +172,65 @@ describe("HeaderPanel schema metadata", () => {
     const children = React.Children.toArray(line.props.children);
     expect(children.map((node) => node.type)).toEqual(["span", "PrimarySiteSelect", "span"]);
     expect(collectText(children)).toEqual([
-      "CHOL — Adenocarcinoma",
+      "Adenocarcinoma",
       "Intrahepatic cholangiocarcinoma",
     ]);
+  });
+
+  it("renders concatenated tagline and specimen_date for longitudinal displayStyle alongside myeloseq and classic reportStyle", () => {
+    const fields = ["tumor_type", "disease", "specimen_date", "primary_site", "tumor_details"].map((id) => ({ id }));
+    const find = (node) => {
+      if (Array.isArray(node)) return node.flatMap(find);
+      if (!React.isValidElement(node)) return [];
+      return [node, ...find(node.props.children)];
+    };
+
+    const myeloLongitudinal = new HeaderPanel({
+      t: (key) => key,
+      report: "case-1",
+      dataset: { reportStyle: "myeloseq", displayStyle: "longitudinal", fields },
+      plots: [],
+      metadata: {
+        tumor_type: "CHOL",
+        disease: "Adenocarcinoma",
+        specimen_date: "2025-02-06",
+        primary_site: "Liver",
+        tumor_details: "Intrahepatic cholangiocarcinoma",
+      },
+    });
+    const myeloLine = find(myeloLongitudinal.render()).find(
+      (node) => node.props.className === "case-metadata-line",
+    );
+    expect(collectText(myeloLine)).toEqual([
+      "CHOL — Adenocarcinoma",
+      "2025-02-06",
+      "Intrahepatic cholangiocarcinoma",
+    ]);
+    expect(find(myeloLine).filter((node) => node.type === "PrimarySiteSelect")).toHaveLength(1);
+
+    const classicLongitudinal = new HeaderPanel({
+      t: (key) => key,
+      report: "case-1",
+      dataset: { reportStyle: "classic", displayStyle: "longitudinal", fields },
+      plots: [],
+      metadata: {
+        tumor_type: "CHOL",
+        disease: "Adenocarcinoma",
+        specimen_date: "2025-02-06",
+        primary_site: "Liver",
+        tumor_details: "Intrahepatic cholangiocarcinoma",
+      },
+    });
+    const classicLine = find(classicLongitudinal.render()).find(
+      (node) => node.props.className === "case-metadata-line",
+    );
+    expect(collectText(classicLine)).toEqual([
+      "CHOL — Adenocarcinoma",
+      "2025-02-06",
+      "Liver",
+      "Intrahepatic cholangiocarcinoma",
+    ]);
+    expect(find(classicLine).filter((node) => node.type === "PrimarySiteSelect")).toHaveLength(0);
   });
 
   it("shows raw primary site for an explicit classic report", () => {

@@ -102,15 +102,15 @@ const Wrapper = styled.div`
   .case-report-card .ant-card-body {
     min-height: 120px;
   }
-  .case-report-card .ant-card-meta-title {
+  .case-report-card-longitudinal .ant-card-meta-title {
     white-space: normal;
     overflow: visible;
     text-overflow: initial;
   }
-  .case-report-card .case-report-meta-summary {
+  .case-report-card-longitudinal .case-report-meta-summary {
     margin-bottom: 4px;
   }
-  .case-report-card .case-report-specimen-date {
+  .case-report-card-longitudinal .case-report-specimen-date {
     font-size: 12px;
     font-weight: 400;
     color: rgba(0, 0, 0, 0.45);
